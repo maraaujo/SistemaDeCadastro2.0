@@ -23,18 +23,15 @@ namespace SistemaDeCadastro.Infra.Repository
         }
 
         /// <summary>
-        /// Monta a ficha completa do acolhido. Faz uma unica consulta com left joins de Patients com
-        /// Responsibles, PatientClinicalConditions, Appointments, BloodTypes, ClinicalConditions,
-        /// MedicinePatientClinicalConditions e Medicines; isso gera uma linha por combinacao, entao em
-        /// memoria o metodo junta as listas e remove duplicados por id (descartando itens com id 0, que
-        /// representam "nao informado"). Uma segunda consulta preenche ScheduledMedicines (cada prescricao com
-        /// o proprio id, usada na edicao). Devolve null se o acolhido nao existir (ou for de outra instituicao).
-        /// Erros sao relancados com a mensagem "Erro ao buscar detalhes do paciente".
+
+        
         /// </summary>
         public async Task<DetailsPatientDTO?> DetailsPatient(long id)
         {
             try
             {
+                //aqui ele vai trazer todos os dados do paciente,
+                //incluindo os responsaveis, condicoes clinicas, medicamentos e agendamentos
                 var details = await (from pa in _context.Patients.AsNoTracking()
                                      join re in _context.Responsibles.AsNoTracking()
                                          on pa.Id equals re.PatientId into responsibleGroup
@@ -76,7 +73,7 @@ namespace SistemaDeCadastro.Infra.Repository
                                              Id = b != null ? b.Id : 0,
                                              Name = b != null ? b.Name : "tipo sanguíneo não informado",
                                          },
-                                          // Responsáveis: se não existir, retorna lista vazia
+                                          // se não existir, retorna lista vazia
                                           Responsibles = re != null
                                               ? new List<ResponsibleListDTO>
                                               {
@@ -123,34 +120,32 @@ namespace SistemaDeCadastro.Infra.Repository
                                              {
                                                  Id = ap != null ? ap.Id : 0,
                                                  Status = ap != null ? ap.Status : "status não informado",
-                                                 // use nullable FK InstitutionId to avoid accessing a null navigation property
                                                  Institution = ap != null ? (ap.InstitutionId ?? 0) : 0,
                                                  DateTime = ap != null ? ap.DateTime : DateTime.MinValue,
                                                  Observations = ap != null ? ap.Observations : "observações não informadas",
                                              }
                                          } : new List<AppointmentListDTO>()
-                                         //esse ou (:) é para caso não tenha nenhum agendamento,
-                                         //ele vai retornar uma lista vazia, ao invés de retornar null
-                                     }).ToListAsync(); // <- materialize the query
-
+                                         //vazio para se não houver agendamentos
+                                     }).ToListAsync();
+               
                 if (!details.Any())
                 {
                     return null;
                 }
                 var result = new DetailsPatientDTO
                 {
-                    //pega o primeiro paciente da lista, que é o único paciente que vai ser retornado
+                    // do resultado da consulta 
+                    // eu pego o primeiro da lista e apago as duplicidades
                     Patient = details.First().Patient,
                     BloodType = details.First().BloodType,
-                    //aqui ele vai pegar todos os responsáveis, condições clínicas, medicamentos e agendamentos
-                    //porem, ele vai agrupar por id
-                    //.Select(g => g.First()) pega o primeiro elemento de cada grupo, ou seja, ele vai eliminar os duplicados
 
+                  
 
                     Responsibles = details
                     .SelectMany(d => d.Responsibles ?? Enumerable.Empty<ResponsibleListDTO>())
                     .Where(r => r.Id != 0)
                     .GroupBy(r => r.Id)
+                    //aqui eu tiro a duplicidade
                     .Select(g => g.First())
                     .ToList(),
 
@@ -176,9 +171,8 @@ namespace SistemaDeCadastro.Infra.Repository
                     .ToList()
                             };
 
-                // Prescricoes com o id de cada uma. A lista "Medicines" acima agrupa pelo
-                // id do medicamento e nao traz horario/frequencia; a edicao precisa do
-                // registro completo para atualizar em vez de inserir de novo.
+                //essa consulta separada é para trazer os medicamentos
+                //programados com o nome do funcionário responsável, que não estava sendo trazido na consulta acima.
                 result.ScheduledMedicines = await (
                     from mpcc in _context.MedicinePatientClinicalConditions.AsNoTracking()
                     join pcc in _context.PatientClinicalConditions.AsNoTracking()
@@ -220,23 +214,19 @@ namespace SistemaDeCadastro.Infra.Repository
         }
 
         
-        /// <summary>
-        /// Lista paginada de acolhidos da instituicao logada. Filtros opcionais: lista de ids de condicoes
-        /// clinicas (acolhido que tenha pelo menos uma delas) e id do acolhido. Devolve id, nome, nascimento,
-        /// sexo e CPF, ordenando do maior id para o menor, 15 por pagina.
-        /// </summary>
+   
         public async Task<PagedPatientDTO> FilterPatient(PatientFilterDTO filter)
         {
             var page = filter.Page <= 0 ? 1 : filter.Page;
 
-
+       
             var query =  _context.Patients.AsNoTracking();
                 
            
             if(filter.ClinicalConditionIds != null && filter.ClinicalConditionIds.Any())
             {
                 //aqui ele vai filtrar os pacientes que possuem alguma condição clínica que esteja na lista de ids de condições clínicas
-                //sem precisar fazer join com a tabela de condições clínicas, pois ele vai usar a relação entre paciente e condição clínica
+               
                 query = query.Where(p => p.PatientClinicalConditions.Any(c => filter.ClinicalConditionIds.Contains(c.ClinicalConditionId)));
             }
 
@@ -246,13 +236,13 @@ namespace SistemaDeCadastro.Infra.Repository
             }
 
 
-
+            
             var ret = new PagedPatientDTO();
 
             ret.Page = page;
 
             ret.Count = await query.CountAsync();
-
+// ret.Count % ret.IntensPerPage > 0 pega o resto de 
             ret.TotalPages = ret.Count % ret.ItensPerPage > 0
                 ? (ret.Count / ret.ItensPerPage) + 1
                 : ret.Count / ret.ItensPerPage;
@@ -275,10 +265,7 @@ namespace SistemaDeCadastro.Infra.Repository
             return ret;
         }
         
-        /// <summary>
-        /// Procura um acolhido com o CPF exato dentro da instituicao informada e devolve o primeiro
-        /// (ou null). Usado no cadastro para impedir CPF repetido na mesma instituicao.
-        /// </summary>
+  
         public async Task<Patient>? FindPatientByCPF(string cpf, long institutionId)
         {
             var existingPatient = await FindBy(c => c.Cpf == cpf && c.InstitutionId == institutionId);
@@ -286,21 +273,14 @@ namespace SistemaDeCadastro.Infra.Repository
 
         }
 
-        /// <summary>Busca o acolhido pelo id; devolve lista com 0 ou 1 item (somente da instituicao logada).</summary>
+       
         public async Task<List<Patient>> GetPatientById(long id)
         {
             return await FindBy(c => c.Id == id);
         }
-
-        /// <summary>
-        /// Busca a entidade do acolhido pelo id carregando o que a edicao altera: responsaveis e condicoes
-        /// clinicas com os medicamentos programados de cada uma.
-        /// </summary>
+        //retorna o paciente com essas entidades relacionadas (responsaveis, condicoes clinicas e medicamentos programados)
         public async Task<Patient?> GetByIdWithRelations(long id)
         {
-            // Carrega so o que a edicao do acolhido altera: responsaveis, condicoes
-            // clinicas e os medicamentos programados de cada condicao. Incluir
-            // agendamentos/atendimentos aqui multiplicava as linhas do resultado sem uso.
             return await _context.Patients
                 .Include(p => p.Responsibles)
                 .Include(p => p.PatientClinicalConditions)
@@ -308,10 +288,10 @@ namespace SistemaDeCadastro.Infra.Repository
                 .FirstOrDefaultAsync(p => p.Id == id);
         }
 
+        //esse metodo é para deletar o paciente e suas dependencias 
         public async Task ExecuteInTransaction(Func<Task> action)
         {
-            // O provedor em memoria (testes) nao tem transacao; e se ja houver uma
-            // aberta, as gravacoes simplesmente participam dela.
+            
             if (!_context.Database.IsRelational() || _context.Database.CurrentTransaction != null)
             {
                 await action();
@@ -362,8 +342,6 @@ namespace SistemaDeCadastro.Infra.Repository
                     .Where(r => r.PatientId == patientId)
                     .ToListAsync();
 
-                // Um unico SaveChanges: o EF ordena as exclusoes respeitando as chaves
-                // estrangeiras (filhos antes dos pais) e a auditoria registra tudo junto.
                 _context.MedicationAdministrations.RemoveRange(administrations);
                 _context.MedicinePatientClinicalConditions.RemoveRange(scheduledMedicines);
                 _context.PatientClinicalConditions.RemoveRange(conditions);
@@ -377,11 +355,7 @@ namespace SistemaDeCadastro.Infra.Repository
             });
         }
 
-        /// <summary>
-        /// Remove os itens que o usuario tirou na edicao do acolhido: as administracoes dos medicamentos
-        /// removidos, os proprios medicamentos programados, as condicoes clinicas e os responsaveis.
-        /// Um unico SaveChanges (o EF ordena filhos antes dos pais); roda dentro da transacao do UpdatePatient.
-        /// </summary>
+        
         public async Task RemovePatientItems(
             IEnumerable<Responsible> responsibles,
             IEnumerable<PatientClinicalCondition> conditions,
@@ -406,33 +380,28 @@ namespace SistemaDeCadastro.Infra.Repository
 
             await _context.SaveChangesAsync();
         }
-        //vou ter que fazer um job para ficar chamando esse metodo de tempos
-        //em tempos para ficar atualizando a tela de lembrete de medicamentos
+      
 
         
 
-        /// <summary>Cadastra um acolhido (atalho para Create do BaseRepository).</summary>
         public async Task CreatePatient(Patient patient)
         {
             await Create(patient);
         }
 
-        /// <summary>Atualiza um acolhido (atalho para Update do BaseRepository).</summary>
+        
         public async Task UpdatePatient(Patient patient)
         {
             await Update(patient);
         }
 
-        /// <summary>Exclui um acolhido (atalho para Delete do BaseRepository).</summary>
+
         public async Task DeletePatient(Patient patient)
         {
             await Delete(patient);
         }
 
-        /// <summary>
-        /// Consulta se existe acolhido com o nome exato informado, mas descarta o resultado:
-        /// o metodo retorna Task sem valor, entao quem chama nao fica sabendo se existe.
-        /// </summary>
+      
         public async Task GetPatientByAny(string patient)
         {
             await Any(c => c.Name == patient);

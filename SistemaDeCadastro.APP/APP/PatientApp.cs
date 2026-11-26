@@ -20,9 +20,7 @@ namespace SistemaDeCadastro.APP.APP
         private readonly IMedicineRepository _medicineRepository;
         private readonly IMedicinePatientClinicalConditionRepository _medicinePatientClinicalConditionRepository;
         private readonly IEmployeeRepository _employeeRepository;
-        /// <summary>
-        /// Recebe por injecao de dependencia os repositorios do acolhido e dos seus dependentes e o usuario logado.
-        /// </summary>
+    
         public PatientApp(
             IPatientRepository patientRepository,
             IResponsibleRepository responsibleRepository,
@@ -47,11 +45,9 @@ namespace SistemaDeCadastro.APP.APP
            this._medicinePatientClinicalConditionRepository = medicinePatientClinicalConditionRepository;
            this._currentUserService = currentUserService;
         }
-    
 
-        // Medicamento e funcionario responsavel dos medicamentos programados vem do
-        // cliente: precisam ser da instituicao do usuario (os repositorios ja aplicam o
-        // filtro de instituicao). Retorna a mensagem de erro ou null se estiver ok.
+
+        //valida se os medicamentos e funcionarios informados existem na instituicao do usuario logado
         private async Task<string?> ValidateMedicineReferences(IEnumerable<(long MedicineId, long? ResponsibleEmployeeId)>? items)
         {
             if (items == null)
@@ -69,15 +65,12 @@ namespace SistemaDeCadastro.APP.APP
             return null;
         }
 
-        /// <summary>
+     
         /// Devolve todos os acolhidos visiveis para a instituicao do usuario.
-        /// </summary>
+    
         public async Task<List<Patient>> GetAllPatients()
             => await _patientRepository.GetAllReadOnly();
-
-        /// <summary>
-        /// Devolve uma lista com o acolhido do Id informado (vazia se nao existir).
-        /// </summary>
+       
         public async Task<List<Patient>> GetPatientById(long id)
             => await _patientRepository.GetPatientById(id);
         /// <summary>

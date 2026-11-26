@@ -17,9 +17,7 @@ namespace SistemaDeCadastro.Controller.V1
         private IConfiguration _configuration;
         private readonly IPatientApp _patientApp;
 
-        /// <summary>
-        /// Recebe as dependencias por injecao (configuracao e camada de aplicacao de acolhidos).
-        /// </summary>
+      
         public PatientController(IConfiguration configuration, IPatientApp patientApp)
         {
             this._configuration = configuration;
@@ -35,6 +33,7 @@ namespace SistemaDeCadastro.Controller.V1
         public async Task<IActionResult> GetPatientById(long id)
         {
             var patient = await _patientApp.GetPatientById(id);
+
             return Ok(patient);
         }
         /// <summary>

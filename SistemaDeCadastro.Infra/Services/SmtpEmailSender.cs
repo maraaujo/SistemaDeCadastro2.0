@@ -7,11 +7,6 @@ using SistemaDeCadastro.Infra.Interface;
 
 namespace SistemaDeCadastro.Infra.Services
 {
-    /// <summary>
-    /// Envio de e-mail por SMTP usando <see cref="SmtpClient"/> (System.Net.Mail).
-    /// Em servidores como Gmail use a porta 587 com SSL (STARTTLS) e uma "senha de app".
-    /// As configuracoes vem de <see cref="EmailSettings"/> (secao "Email" + SMTP_PASSWORD).
-    /// </summary>
     public class SmtpEmailSender : IEmailSender
     {
         private readonly EmailSettings _settings;

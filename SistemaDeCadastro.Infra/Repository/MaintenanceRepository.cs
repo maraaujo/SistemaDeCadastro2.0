@@ -17,15 +17,11 @@ namespace SistemaDeCadastro.Infra.Repository
     {
         private readonly SistemaDeCadastroContext _context;
 
-        /// <summary>Recebe o contexto do banco por injecao de dependencia.</summary>
         public MaintenanceRepository(SistemaDeCadastroContext context)
         {
             _context = context;
         }
 
-        /// <summary>
-        /// Conta os registros de cada tabela operacional, em todas as instituicoes (um COUNT por tabela).
-        /// </summary>
         public async Task<MaintenanceCountsDTO> GetSummary()
         {
             return new MaintenanceCountsDTO
@@ -44,10 +40,6 @@ namespace SistemaDeCadastro.Infra.Repository
             };
         }
 
-        /// <summary>
-        /// Apaga todos os acolhidos e seus dependentes, de todas as instituicoes, em uma unica transacao,
-        /// e registra a operacao na trilha de auditoria.
-        /// </summary>
         public async Task<MaintenanceCountsDTO> DeleteAllPatients(long? userId, string? ipAddress)
         {
             var removed = new MaintenanceCountsDTO();
@@ -63,10 +55,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return removed;
         }
 
-        /// <summary>
-        /// Zera os dados operacionais (acolhidos e dependentes, funcionarios, departamentos e medicamentos)
-        /// de todas as instituicoes, em uma unica transacao, e registra a operacao na trilha de auditoria.
-        /// </summary>
         public async Task<MaintenanceCountsDTO> ResetSystemData(long? userId, string? ipAddress)
         {
             var removed = new MaintenanceCountsDTO();

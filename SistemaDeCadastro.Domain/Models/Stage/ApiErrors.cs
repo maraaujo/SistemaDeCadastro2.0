@@ -16,11 +16,6 @@ namespace SistemaDeCadastro.Domain.Models.Stage
         // Sem ele (ex.: testes) o erro continua indo para o stderr.
         public static ILogger? Logger { get; set; }
 
-        /// <summary>
-        /// Gera um codigo curto aleatorio (8 caracteres), registra a excecao completa no log (ILogger; stderr se nao houver logger) com esse
-        /// codigo e devolve a mensagem generica para o usuario, ex.: "... (codigo AB12CD34)".
-        /// Usado nos catch das Apps para preencher ApiResponse.ErrorMessage.
-        /// </summary>
         public static string From(Exception ex)
         {
             var code = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();

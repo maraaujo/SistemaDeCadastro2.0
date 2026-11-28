@@ -14,16 +14,10 @@ namespace SistemaDeCadastro.APP.APP
     {
         private readonly ISubscriptionRepository _repo;
 
-        /// <summary>
-        /// Recebe por injecao de dependencia o repositorio de assinaturas.
-        /// </summary>
         public SubscriptionApp(ISubscriptionRepository repo)
         {
             _repo = repo;
         }
-        /// <summary>
-        /// Busca a assinatura ativa da instituicao informada e coloca em Data (null se nao houver).
-        /// </summary>
         public async Task<ApiResponse> GetActiveByInstitutionId(long institutionId)
         {
             var ret = new ApiResponse();
@@ -40,10 +34,6 @@ namespace SistemaDeCadastro.APP.APP
             }
             return ret;
         }
-        /// <summary>
-        /// Cria uma assinatura da instituicao em um plano, com inicio agora (relogio do servidor), sem data de fim
-        /// e status "Ativo", e devolve-a em Data (a mensagem de sucesso fala em "Pagamento de assinatura").
-        /// </summary>
         public async Task<ApiResponse> Create(CreateSubscriptionDTO entity)
         {
             var ret = new ApiResponse();
@@ -72,10 +62,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        /// <summary>
-        /// Atualiza instituicao, plano, data de fim, status e Id externo de uma assinatura existente e devolve-a em Data.
-        /// A data de inicio vem do DTO (se nao vier, mantem a atual). Se nao existir, retorna "Pagamento nao encontrado.".
-        /// </summary>
         public async Task<ApiResponse> Update(UpdateSubscriptionDTO entity)
         {
             var ret = new ApiResponse();
@@ -110,9 +96,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        /// <summary>
-        /// Exclui a assinatura com o Id informado; retorna "Pagamento nao encontrado." se nao existir.
-        /// </summary>
         public async Task<ApiResponse> Delete(long id)
         {
             var ret = new ApiResponse();
@@ -138,9 +121,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        /// <summary>
-        /// Devolve em Data a assinatura com o Id informado (Data fica null, com Success = true, se nao existir).
-        /// </summary>
         public async Task<ApiResponse> GetById(long id)
         {
             var ret = new ApiResponse();
@@ -158,9 +138,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        /// <summary>
-        /// Devolve em Data todas as assinaturas cadastradas.
-        /// </summary>
         public async Task<ApiResponse> GetAll()
         {
             var ret = new ApiResponse();

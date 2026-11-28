@@ -11,7 +11,6 @@ namespace SistemaDeCadastro.APP.Interface
     // Interface kept as-is (no changes)
     public interface IAuthApp
     {
-        /// <summary>Faz o login por e-mail e senha e, se der certo, devolve os dados do usuario e o token JWT.</summary>
         Task<ApiResponse> Login(LoginRequestDTO login);
 
         // Esqueci minha senha (passo 1): envia um codigo de redefinicao por e-mail.

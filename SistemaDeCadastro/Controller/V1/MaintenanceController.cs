@@ -14,18 +14,11 @@ namespace SistemaDeCadastro.Controller.V1
     {
         private readonly IMaintenanceApp _app;
 
-        /// <summary>
-        /// Recebe a camada de aplicacao de manutencao por injecao.
-        /// </summary>
         public MaintenanceController(IMaintenanceApp app)
         {
             _app = app;
         }
 
-        /// <summary>
-        /// GET api/Maintenance/Summary - somente admin da plataforma (policy "SaasAdmin").
-        /// Retorna quantos registros existem hoje em cada tabela operacional, somando todas as instituicoes.
-        /// </summary>
         [HttpGet("Summary")]
         public async Task<IActionResult> GetSummary()
         {
@@ -33,11 +26,6 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(ret);
         }
 
-        /// <summary>
-        /// DELETE api/Maintenance/DeleteAllPatients - somente admin da plataforma.
-        /// Apaga TODOS os acolhidos e seus dependentes (responsaveis, condicoes clinicas, medicamentos
-        /// programados, administracoes, agendamentos e pagamentos) de TODAS as instituicoes. Irreversivel.
-        /// </summary>
         [HttpDelete("DeleteAllPatients")]
         public async Task<IActionResult> DeleteAllPatients()
         {
@@ -45,12 +33,6 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(ret);
         }
 
-        /// <summary>
-        /// DELETE api/Maintenance/ResetSystemData - somente admin da plataforma.
-        /// Zera os dados operacionais de TODAS as instituicoes: acolhidos e dependentes, funcionarios,
-        /// departamentos e medicamentos. Mantem contas de acesso, instituicoes, planos, assinaturas,
-        /// cadastros de apoio e a trilha de auditoria. Irreversivel.
-        /// </summary>
         [HttpDelete("ResetSystemData")]
         public async Task<IActionResult> ResetSystemData()
         {

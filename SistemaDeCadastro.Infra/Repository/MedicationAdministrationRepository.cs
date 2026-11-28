@@ -147,24 +147,12 @@ namespace SistemaDeCadastro.Infra.Repository
 
         public async Task<List<MedicineReminderDTO>> GetMedicineReminders()
         {
-            // O servidor pode rodar em UTC (ex.: Cloud Run). Calcula "agora" no fuso de
-            // Sao Paulo para que o horario previsto e o atraso batam com o horario local.
-            // Mantido como Unspecified (sem 'Z'/offset) para o front exibir a hora de parede.
+            
             var now = SistemaDeCadastro.Domain.Utils.DateTimeUtils.NowSaoPaulo();
             var today = now.Date;
             var tomorrow = today.AddDays(1);
 
-            /*
-                Busca as administrações registradas hoje.
-
-                Aqui usamos tanto ScheduledDateTime quanto AdministeredDateTime porque,
-                em alguns registros antigos, o ScheduledDateTime pode ter sido salvo como
-                00:00:00, mas o AdministeredDateTime está correto.
-
-                O filtro usa intervalo (>= hoje e < amanhã) em vez de ".Date == hoje":
-                assim o banco consegue usar índice nas colunas de data, sem varrer a
-                tabela inteira aplicando uma função em cada linha.
-            */
+            //administradas hoje
             var administrationsToday = await _context.MedicationAdministrations
                 .AsNoTracking()
                 .Where(x =>
@@ -177,11 +165,6 @@ namespace SistemaDeCadastro.Infra.Repository
 
             /*
                 Busca todos os medicamentos programados para hoje.
-
-                Importante:
-                - StartDate define quando o medicamento começa a aparecer.
-                - EndDate define quando ele para de aparecer.
-                - Se EndDate for null, é considerado uso contínuo.
             */
             var query =
                 from mpcc in _context.MedicinePatientClinicalConditions.AsNoTracking()

@@ -345,7 +345,7 @@ app.Run();
 | 4 | `UseCors("Frontend")` | Só aceita chamadas do navegador vindas das origens em `Cors:AllowedOrigins` | Antes da autenticação, para que o *preflight* (`OPTIONS`) do navegador seja respondido |
 | 5 | `UseAuthentication` | Lê o token JWT do cabeçalho `Authorization` e monta o usuário (`HttpContext.User`) | Antes da autorização: primeiro "quem é você", depois "o que você pode" |
 | 6 | `UseAuthorization` | Aplica `[Authorize]`, `[AllowAnonymous]` e a policy `SaasAdmin` | Depende do usuário já autenticado e do endpoint já roteado |
-| 7 | `UseRateLimiter` | Aplica a policy `"login"` (10 req/min por IP) nos endpoints marcados com `[EnableRateLimiting("login")]` | Depois do roteamento (precisa saber qual endpoint tem a policy) |
+| 7 | `UseRateLimiter` | Aplica a policy `"login"` (30 req/min por IP) nos endpoints marcados com `[EnableRateLimiting("login")]` | Depois do roteamento (precisa saber qual endpoint tem a policy) |
 | 8 | `MapControllers` | Executa a ação do controller | É o "fim da linha" |
 
 Dois detalhes que valem pontos:
@@ -2265,7 +2265,7 @@ sequenceDiagram
     U->>V: digita e-mail e senha
     V->>AX: POST /api/LoginAccount/Login {email, password}
     AX->>C: requisição HTTPS (sem token, rota pública)
-    C->>RL: máximo de 10 req/min por IP
+    C->>RL: máximo de 30 req/min por IP
     RL-->>C: liberado (ou HTTP 429)
     C->>A: Login(dto)
     A->>G: GetRemainingLockout(email)
@@ -2314,7 +2314,7 @@ public class LoginAccountController : ControllerBase
 {
     [HttpPost("Login")]
     [AllowAnonymous]                 // ...menos o próprio login
-    [EnableRateLimiting("login")]    // até 10 requisições/min por IP
+    [EnableRateLimiting("login")]    // até 30 requisições/min por IP
     public async Task<IActionResult> Login(LoginRequestDTO login)
 ```
 
@@ -2599,11 +2599,11 @@ options.AddPolicy("login", httpContext =>
     var ip = !string.IsNullOrWhiteSpace(forwarded) ? forwarded.Split(',')[0].Trim()
            : httpContext.Connection.RemoteIpAddress?.ToString() ?? "desconhecido";
     return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
-    { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+    { PermitLimit = 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
 });
 ```
 
-É uma janela fixa de **10 requisições por minuto por IP**. O excedente recebe **HTTP 429**. A mesma policy protege `Login`, `ForgotPassword` e `ResetPassword`.
+É uma janela fixa de **30 requisições por minuto por IP**. O excedente recebe **HTTP 429**. A mesma policy protege `Login`, `ForgotPassword` e `ResetPassword`.
 
 **Cuidado (fragilidade):** o IP é lido do **primeiro** valor do cabeçalho `X-Forwarded-For`, e esse valor pode ser enviado pelo próprio cliente. Proxies como o do Google costumam **acrescentar** o IP real ao final da lista. Um atacante poderia, então, trocar esse cabeçalho a cada requisição e contornar o limite por IP. O bloqueio por e-mail continua valendo. O ideal seria usar `ForwardedHeadersOptions` com os proxies confiáveis, ou pegar o IP acrescentado pelo proxy.
 
@@ -2911,7 +2911,7 @@ Autenticação é provar quem você é: e-mail e senha no login, depois o JWT va
 Não. O front roda no navegador do usuário, que pode editar o `sessionStorage` ou chamar a API direto pelo Postman. Os guards de rota e o `canManage` são só experiência de uso. A segurança real está no back-end: o token assinado, a policy `SaasAdmin` e o filtro por instituição.
 
 **9. Como vocês se protegem contra força bruta no login?**
-Com duas camadas. O `LoginAttemptGuard` bloqueia o e-mail por 15 minutos depois de 5 senhas erradas, inclusive para e-mails inexistentes, para não revelar quais contas existem. O Rate Limiter do ASP.NET Core limita a 10 requisições por minuto por IP, com resposta HTTP 429. Além disso, a mensagem de erro é sempre genérica e o tempo de resposta é igualado com um hash falso. Como limitação, o bloqueio fica em memória por instância, e o IP é lido de um cabeçalho que pode ser forjado.
+Com duas camadas. O `LoginAttemptGuard` bloqueia o e-mail por 15 minutos depois de 5 senhas erradas, inclusive para e-mails inexistentes, para não revelar quais contas existem. O Rate Limiter do ASP.NET Core limita a 30 requisições por minuto por IP, com resposta HTTP 429. Além disso, a mensagem de erro é sempre genérica e o tempo de resposta é igualado com um hash falso. Como limitação, o bloqueio fica em memória por instância, e o IP é lido de um cabeçalho que pode ser forjado.
 
 **10. O que é CORS e como está configurado?**
 É um mecanismo do navegador que impede uma página de um domínio de ler respostas de uma API de outro domínio sem autorização. A API libera só as origens de `Cors:AllowedOrigins`: o domínio da Vercel em produção e `localhost:5173` em desenvolvimento. CORS não substitui autenticação, porque ferramentas fora do navegador o ignoram. Quem protege os dados continua sendo o JWT.
@@ -5520,7 +5520,7 @@ Ou seja, **os controllers praticamente só produzem 200**. Todos os outros códi
 | **404 Not Found** | Roteamento | URL que não corresponde a nenhuma rota (ex.: as de `blood-types-api.js` acima) | vazio | `catch` genérico. Observação: a página `NotFound.vue` do front é uma **rota do Vue Router** (`/:pathMatch(.*)*`), não tem relação com o 404 HTTP |
 | **405 Method Not Allowed** | Roteamento | Rota existe, verbo errado (ex.: `GET /api/Department/CreateDepartment`) | vazio | `catch` genérico |
 | **415 Unsupported Media Type** | `[ApiController]` | Corpo enviado sem `Content-Type: application/json` | `ProblemDetails` | Não ocorre na prática: o axios define o `Content-Type` sozinho ao enviar objeto |
-| **429 Too Many Requests** | Rate limiter (`options.RejectionStatusCode = 429`) | Mais de 10 requisições por minuto, por IP, em `Login`, `ForgotPassword` e `ResetPassword` | vazio | `auth.logIn` captura e devolve "Falha ao autenticar usuário.", e a tela mostra o alerta fixo "Usuário e/ou senha inválidos" |
+| **429 Too Many Requests** | Rate limiter (`options.RejectionStatusCode = 429`) | Mais de 30 requisições por minuto, por IP, em `Login`, `ForgotPassword` e `ResetPassword` | vazio | `auth.logIn` captura e devolve "Falha ao autenticar usuário.", e a tela mostra o alerta fixo "Usuário e/ou senha inválidos" |
 | **500 Internal Server Error** | Kestrel/ASP.NET (exceção **não tratada**) | Exceção fora de um `try/catch` de App (ex.: leituras sem `try`) | Produção: **vazio**. Desenvolvimento: página de exceção do desenvolvedor | `catch` genérico com a mensagem de fallback |
 
 Os códigos 201 (*Created*), 409 (*Conflict*) e 422 (*Unprocessable Entity*) **nunca** são produzidos.
@@ -5566,7 +5566,7 @@ if (!await CanAccessInstitution(User, id, _authorizationService))
 
 Diferença para lembrar: **401 = "não sei quem você é"**; **403 = "sei quem você é, mas você não pode"**.
 
-**429.** Configurado no `Program.cs` (`PermitLimit = 10`, janela de 1 minuto, `QueueLimit = 0`, partição pelo IP lido do `X-Forwarded-For`). Detalhes no Capítulo 4, seção 4.3.2. Do lado do front, vale notar uma perda de informação: `auth.logIn` (`src/auth.js`) captura **qualquer** exceção e devolve "Falha ao autenticar usuário.", e `views/Login.vue` **ignora** `result.message` e mostra sempre o texto fixo "Usuário e/ou senha inválidos". Consequência: nem o 429 nem a mensagem de bloqueio por e-mail do `LoginAttemptGuard` ("Muitas tentativas de login. Tente novamente em N minuto(s).", que volta em `message` com 200) chegam ao usuário.
+**429.** Configurado no `Program.cs` (`PermitLimit = 30`, janela de 1 minuto, `QueueLimit = 0`, partição pelo IP lido do `X-Forwarded-For`). Detalhes no Capítulo 4, seção 4.3.2. Do lado do front, vale notar uma perda de informação: `auth.logIn` (`src/auth.js`) captura **qualquer** exceção e devolve "Falha ao autenticar usuário.", e `views/Login.vue` **ignora** `result.message` e mostra sempre o texto fixo "Usuário e/ou senha inválidos". Consequência: nem o 429 nem a mensagem de bloqueio por e-mail do `LoginAttemptGuard` ("Muitas tentativas de login. Tente novamente em N minuto(s).", que volta em `message` com 200) chegam ao usuário.
 
 **500.** Não existe `UseExceptionHandler`, `UseDeveloperExceptionPage` explícito, `IExceptionHandler` nem `AddProblemDetails` no `Program.cs` (ver também Capítulo 2, seção 2.3.1). Assim:
 
@@ -6932,7 +6932,7 @@ Essa fórmula resolve três problemas de uma vez: mostra que você **conhece o p
 - **Diga a limitação antes que perguntem.** "Reconheço que..." soa como domínio; "ah, isso eu não sabia" soa como surpresa.
 - **Não se defenda demais.** Uma frase de justificativa basta. Depois, vá para a melhoria.
 - **Se não souber, raciocine em voz alta:** "Não medi isso, mas pelo código o comportamento seria X, porque Y. Para ter certeza eu faria Z." Isso conta pontos.
-- **Use os números certos:** 24 controllers, 226 casos de teste passando, 15 itens por página, token de 60 minutos, bloqueio após 5 falhas por 15 minutos, rate limit de 10 requisições por minuto por IP, código de redefinição de 6 dígitos com validade de 15 minutos.
+- **Use os números certos:** 24 controllers, 226 casos de teste passando, 15 itens por página, token de 60 minutos, bloqueio após 5 falhas por 15 minutos, rate limit de 30 requisições por minuto por IP, código de redefinição de 6 dígitos com validade de 15 minutos.
 - **Tenha três frases-âncora prontas:** (1) "A segurança é garantida no back-end; o front só faz experiência de uso." (2) "A instituição vem do token, nunca do cliente, e o filtro global do EF aplica isso em toda consulta." (3) "É uma arquitetura em camadas inspirada na Clean Architecture, com desvios que eu conheço e sei corrigir."
 
 ### 9.1.3 Como estudar este capítulo
@@ -7135,8 +7135,8 @@ Resposta: Guarda num `IMemoryCache` um contador por e-mail (normalizado em minú
 Evidência no código: `SistemaDeCadastro.APP/APP/LoginAttemptGuard.cs` (`MaxFailedAttempts = 5`, `LockoutDuration = 15 min`, `RegisterFailure`, `Reset`); `SistemadeCadastro.Test/LoginSecurityTests.cs` (`Login_BlocksEmail_AfterFiveWrongPasswords_EvenWithRightPassword`).
 
 **[Intermediária] Como funciona o rate limit do login?**
-Resposta: É o *rate limiter* nativo do ASP.NET Core com a policy `"login"`: janela fixa de 10 requisições por minuto por IP, sem fila; o excedente recebe HTTP 429. Ela é aplicada com `[EnableRateLimiting("login")]` em `Login`, `ForgotPassword` e `ResetPassword`. O IP é lido do primeiro valor do `X-Forwarded-For` (ou da conexão), o que tem uma fragilidade discutida em 9.4.
-Evidência no código: `SistemaDeCadastro/Program.cs` (`AddRateLimiter`, `GetFixedWindowLimiter(ip, ... PermitLimit = 10 ...)`); `SistemaDeCadastro/Controller/V1/LoginAccountController.cs`.
+Resposta: É o *rate limiter* nativo do ASP.NET Core com a policy `"login"`: janela fixa de 30 requisições por minuto por IP, sem fila; o excedente recebe HTTP 429. Ela é aplicada com `[EnableRateLimiting("login")]` em `Login`, `ForgotPassword` e `ResetPassword`. O IP é lido do primeiro valor do `X-Forwarded-For` (ou da conexão), o que tem uma fragilidade discutida em 9.4.
+Evidência no código: `SistemaDeCadastro/Program.cs` (`AddRateLimiter`, `GetFixedWindowLimiter(ip, ... PermitLimit = 30 ...)`); `SistemaDeCadastro/Controller/V1/LoginAccountController.cs`.
 
 **[Intermediária] Como o sistema calcula a próxima dose?**
 Resposta: Pega "agora" no fuso de São Paulo, busca as prescrições vigentes hoje com horário definido (início antes de amanhã e fim nulo ou a partir de hoje) e monta `próxima dose = hoje + AdministrationTime`. Retira as prescrições que já têm qualquer registro hoje (dada, recusada ou cancelada) para o mesmo acolhido, calcula os minutos restantes arredondando para cima em módulo e ordena pelo menor tempo, com os atrasados primeiro. A frequência é só texto: um remédio de 3x ao dia são três prescrições com horários diferentes.
@@ -7692,7 +7692,7 @@ Convenções usadas nas tabelas:
 - **Auth**: exige usuário autenticado (`[Authorize]` na classe do controller, JWT válido).
 - **SaasAdmin**: exige a policy `SaasAdmin` (papel administrativo **e** token sem `institutionId`, ou seja, o administrador da plataforma). Ver A.6.
 - **Público**: sem `[Authorize]` ou com `[AllowAnonymous]`.
-- **RL login**: `[EnableRateLimiting("login")]`, 10 requisições por minuto por IP.
+- **RL login**: `[EnableRateLimiting("login")]`, 30 requisições por minuto por IP.
 - `{id}` = parâmetro **na rota**; `?id=` = parâmetro na **query string** (tipo simples sem `[FromRoute]` num `[ApiController]` é lido da query); "corpo" = DTO em JSON no body.
 
 ## A.1 Como o código está organizado
@@ -7931,7 +7931,7 @@ Classe: `[Authorize]`. Recebe **duas Apps**: `IAuthApp` (login e senha) e `ILogi
 | PUT | `api/LoginAccount/Update/{id}` (vale o `Id` do DTO) | Auth | `UpdateLoginAccount` → `LoginAccountApp.Update` | Atualiza nome e e-mail; papel e status só se o logado administra a conta (o dono, pela tela de perfil, não muda o próprio papel). |
 | DELETE | `api/LoginAccount/DeleteLoginAccount/{idLoginAccount}` | Auth (a App checa) | `DeleteLoginAccount` → `LoginAccountApp.Delete` | Exclui, se o logado administra a conta; senão "Conta não encontrada.". |
 
-As três rotas públicas usam a **mesma** policy de rate limit (`login`). Como a partição é o IP, as três **compartilham** o limite de 10 requisições por minuto por IP.
+As três rotas públicas usam a **mesma** policy de rate limit (`login`). Como a partição é o IP, as três **compartilham** o limite de 30 requisições por minuto por IP.
 
 ### A.2.12 MaintenanceController — limpezas globais
 Classe: `[Authorize(Policy = "SaasAdmin")]`. App: `IMaintenanceApp`.
@@ -8205,7 +8205,7 @@ São 28 classes na pasta `APP/` e 30 arquivos na pasta `Interface/`.
 
 Métodos privados auxiliares: `GenerateResetCode` (6 dígitos, `"D6"`), `HashCode` (SHA-256 → hex), `BuildResetEmailBody` (HTML com saudação e validade).
 
-Observações para a banca: (a) o hash de senha é **BCrypt** (fator padrão da biblioteca), não PBKDF2; o SHA-256 é usado só no código de redefinição. (b) A proteção de força bruta é dupla: por e-mail no `LoginAttemptGuard` e por IP no rate limiter "login" do `Program.cs` (10 requisições/minuto por IP, janela fixa, HTTP 429), aplicado com `[EnableRateLimiting("login")]` em Login, RequestPasswordReset e ResetPassword. (c) O código de redefinição **não** tem contador de tentativas próprio: só o limite por IP o protege. (d) `Login` não faz `Trim()` no e-mail, mas `RequestPasswordReset` e `ResetPassword` fazem.
+Observações para a banca: (a) o hash de senha é **BCrypt** (fator padrão da biblioteca), não PBKDF2; o SHA-256 é usado só no código de redefinição. (b) A proteção de força bruta é dupla: por e-mail no `LoginAttemptGuard` e por IP no rate limiter "login" do `Program.cs` (30 requisições/minuto por IP, janela fixa, HTTP 429), aplicado com `[EnableRateLimiting("login")]` em Login, RequestPasswordReset e ResetPassword. (c) O código de redefinição **não** tem contador de tentativas próprio: só o limite por IP o protege. (d) `Login` não faz `Trim()` no e-mail, mas `RequestPasswordReset` e `ResetPassword` fazem.
 
 ---
 
@@ -9226,7 +9226,7 @@ Detalhes: rótulos em português pelo dicionário `AuditEntityNames` (20 entidad
 | 97 | `AddMemoryCache()` | Cache em memória usado pelo `LoginAttemptGuard` para guardar o contador de falhas por e-mail. |
 | 98 | `AddSingleton<ILoginAttemptGuard, LoginAttemptGuard>()` | **Singleton**: o contador de tentativas precisa sobreviver entre requisições. Fica na memória de cada instância (não é compartilhado entre réplicas do Cloud Run). |
 | 103–110 | **E-mail (SMTP)** | Faz o bind da seção `Email` em `EmailSettings` (host, porta, SSL, usuário, remetente). A senha pode vir de `SMTP_PASSWORD`. Registra `EmailSettings` como singleton e `IEmailSender → SmtpEmailSender` como *scoped*. Sem SMTP configurado o sistema funciona; só o e-mail de "esqueci a senha" não sai. |
-| 114–133 | **Rate limiting** | `AddRateLimiter` com `RejectionStatusCode = 429`. Policy `"login"`: a partição é o IP de origem, que vem do primeiro valor de `X-Forwarded-For` (atrás do proxy do Cloud Run) ou, se não houver, de `RemoteIpAddress`. Janela fixa de **10 requisições por minuto**, `QueueLimit = 0` (sem fila: o excedente recebe 429 na hora). Complementa o bloqueio por e-mail do `LoginAttemptGuard`. |
+| 114–133 | **Rate limiting** | `AddRateLimiter` com `RejectionStatusCode = 429`. Policy `"login"`: a partição é o IP de origem, que vem do primeiro valor de `X-Forwarded-For` (atrás do proxy do Cloud Run) ou, se não houver, de `RemoteIpAddress`. Janela fixa de **30 requisições por minuto**, `QueueLimit = 0` (sem fila: o excedente recebe 429 na hora). Complementa o bloqueio por e-mail do `LoginAttemptGuard`. |
 | 137–162 | **DI das Apps** | 25 `AddScoped<IXApp, XApp>()`, mais `AddScoped<ICurrentUserServiceContext, CurrentUserServiceContext>()` (linha 161). `CurrentUserServiceApp` e `MedicinePatientIllnessHistoricApp` **não** são registradas (código morto, A.8). |
 | 165–188 | **DI dos repositórios** | 24 `AddScoped<IXRepository, XRepository>()`. `IMedicinePatientIllnessHistoricRepository` não é registrado. `IInternalAssistantRepository` é registrado, mas ninguém o injeta. |
 | 191–194 | `AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>))` | Registro genérico aberto. **Ninguém injeta `IBaseRepository<T>`**: os repositórios específicos herdam de `BaseRepository<T>` diretamente. Além disso, o construtor do `BaseRepository` pede `DbContext`, tipo não registrado (só `SistemaDeCadastroContext` está), então resolver esse serviço falharia. |

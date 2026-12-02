@@ -24,6 +24,10 @@ namespace SistemaDeCadastro.APP.APP
         private async Task<bool> DepartmentIsVisible(long? departmentId) =>
             !departmentId.HasValue || await _departmentRepository.Any(d => d.Id == departmentId.Value);
 
+        // Ativar/inativar e excluir funcionario e tarefa de administrador (da instituicao ou da plataforma).
+        private bool IsAdmin =>
+            string.Equals(_currentUserService.Role, "Administrador", StringComparison.OrdinalIgnoreCase);
+
         public async Task<List<Employee>> GetAll() => await _employeeRepository.GetAllReadOnly();
 
         public async Task<Employee?> GetById(long id) => (await _employeeRepository.FindBy(e => e.Id == id)).FirstOrDefault();
@@ -77,6 +81,7 @@ namespace SistemaDeCadastro.APP.APP
                     Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone),
                     Email = entity.Email,
                     AdmissionDate = DateTime.Now,
+                    Active = true,
                     DepartmentId = entity.DepartmentId
                     ,InstitutionId = institutionId.Value
                 };
@@ -131,6 +136,18 @@ namespace SistemaDeCadastro.APP.APP
                 existingEmployee.Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone);
                 existingEmployee.Email = entity.Email;
                 existingEmployee.DepartmentId = entity.DepartmentId;
+
+                if (entity.Active.HasValue && entity.Active.Value != existingEmployee.Active)
+                {
+                    if (!IsAdmin)
+                    {
+                        ret.Success = false;
+                        ret.ErrorMessage = "Apenas administradores podem ativar ou inativar funcionários.";
+                        return ret;
+                    }
+                    existingEmployee.Active = entity.Active.Value;
+                }
+
                 await _employeeRepository.Update(existingEmployee);
                 ret.Success = true;
             }
@@ -147,6 +164,13 @@ namespace SistemaDeCadastro.APP.APP
             var ret = new ApiResponse();
             try
             {
+                if (!IsAdmin)
+                {
+                    ret.Success = false;
+                    ret.ErrorMessage = "Apenas administradores podem excluir funcionários.";
+                    return ret;
+                }
+
                 var entity = (await _employeeRepository.FindBy(e => e.Id == id)).FirstOrDefault();
                 if (entity == null)
                 {
@@ -160,7 +184,7 @@ namespace SistemaDeCadastro.APP.APP
                 if (await _employeeRepository.HasDependencies(id))
                 {
                     ret.Success = false;
-                    ret.ErrorMessage = "Não é possível excluir o funcionário: ele está vinculado a acolhidos, medicamentos programados ou administrações de medicamento.";
+                    ret.ErrorMessage = "Não é possível excluir o funcionário: ele está vinculado a acolhidos, medicamentos programados ou administrações de medicamento. Inative-o para que ele deixe de aparecer nos novos registros.";
                     return ret;
                 }
 

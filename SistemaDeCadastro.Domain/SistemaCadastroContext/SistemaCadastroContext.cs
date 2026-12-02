@@ -510,6 +510,10 @@ public partial class SistemaDeCadastroContext : DbContext
                 .HasColumnName("data_admissao")
                 .HasColumnType("date");
 
+            entity.Property(e => e.Active)
+                .HasColumnName("ativo")
+                .IsRequired();
+
             entity.Property(e => e.DepartmentId)
                 .HasColumnName("id_departamento");
 

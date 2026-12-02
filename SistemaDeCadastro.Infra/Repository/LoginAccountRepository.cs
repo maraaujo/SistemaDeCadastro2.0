@@ -41,5 +41,13 @@ namespace SistemaDeCadastro.Infra.Repository
 
             return System.Math.Max(maxId, maxUserId) + 1;
         }
+
+        // Logs, agendamentos, pagamentos e permissoes apontam para a conta com FK Restrict:
+        // com historico o MySQL bloqueia a exclusao. Ignora o filtro por instituicao para contar tudo.
+        public async Task<bool> HasDependencies(long userId) =>
+            await _context.AccessLogs.IgnoreQueryFilters().AnyAsync(a => a.UserId == userId)
+            || await _context.Appointments.IgnoreQueryFilters().AnyAsync(a => a.UserId == userId)
+            || await _context.Payments.IgnoreQueryFilters().AnyAsync(p => p.UserId == userId)
+            || await _context.UserPermissions.IgnoreQueryFilters().AnyAsync(u => u.UserId == userId);
     }
 }

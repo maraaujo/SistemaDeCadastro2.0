@@ -10,5 +10,6 @@ namespace SistemaDeCadastro.Infra.Interface
         Task<LoginAccount?> GetByUserId(long userId);
         Task<LoginAccount?> GetByEmail(string email);
         Task<long> GetNextAccountId();
+        Task<bool> HasDependencies(long userId);
     }
 }

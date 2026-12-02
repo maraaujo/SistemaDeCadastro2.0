@@ -60,6 +60,36 @@ namespace SistemadeCadastro.Test
         };
 
         [Fact]
+        public async Task Delete_AccountWithHistory_IsBlocked_AndUnusedAccountIsDeleted()
+        {
+            var db = NewDb();
+            await SeedPlatformAdmin(db);
+            using (var seed = CreateContext(db, new FakeUser(null, null, "Administrador")))
+            {
+                seed.LoginAccounts.Add(new LoginAccount { Id = 2, UserId = 2, Name = "Usada", Email = "usada@x.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = Inst });
+                seed.LoginAccounts.Add(new LoginAccount { Id = 3, UserId = 3, Name = "Nova", Email = "nova@x.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = Inst });
+                seed.AccessLogs.Add(new AccessLog { UserId = 2, Action = "Criou Acolhido #1", DateTime = DateTime.Now, IpAddress = "", Observation = "" });
+                await seed.SaveChangesAsync();
+            }
+
+            using (var ctx = CreateContext(db, PlatformAdmin))
+            {
+                var app = new LoginAccountApp(new LoginAccountRepository(ctx), PlatformAdmin);
+
+                var used = await app.Delete(2);
+                Assert.False(used.Success);
+                Assert.Contains("Inative-a", used.ErrorMessage);
+
+                var unused = await app.Delete(3);
+                Assert.True(unused.Success, unused.ErrorMessage);
+            }
+
+            using var check = CreateContext(db, new FakeUser(null, null, "Administrador"));
+            Assert.True(await check.LoginAccounts.AnyAsync(l => l.Id == 2));
+            Assert.False(await check.LoginAccounts.AnyAsync(l => l.Id == 3));
+        }
+
+        [Fact]
         public async Task Create_SavesName_AndUserIdEqualsId()
         {
             var db = NewDb();

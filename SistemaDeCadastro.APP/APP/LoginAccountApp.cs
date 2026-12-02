@@ -272,6 +272,14 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
+                // Conta usada tem historico de auditoria (FK Restrict): o caminho e inativar, que bloqueia o login.
+                if (await _repo.HasDependencies(existing.UserId))
+                {
+                    ret.Success = false;
+                    ret.ErrorMessage = "Esta conta tem histórico no sistema e não pode ser excluída. Inative-a para bloquear o acesso.";
+                    return ret;
+                }
+
                 await _repo.Delete(existing);
                 ret.Success = true;
                 ret.Message = "Conta removida com sucesso.";

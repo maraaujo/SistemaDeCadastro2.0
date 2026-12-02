@@ -26,6 +26,12 @@ namespace SistemaDeCadastro.APP.APP
             this._employeeRepository = employeeRepository;
         }
 
+        private const string InactiveEmployeeMessage = "Funcionário inativo não pode registrar novas administrações de medicamento.";
+
+        // Funcionario inativo (saiu da instituicao) continua no historico, mas nao entra em registros novos.
+        private async Task<bool> EmployeeIsInactive(long? employeeId) =>
+            employeeId.HasValue && await _employeeRepository.Any(e => e.Id == employeeId.Value && !e.Active);
+
         // Os ids vem do cliente: confere que acolhido, medicamento programado e
         // funcionario sao da instituicao do usuario (os repositorios ja aplicam o
         // filtro de instituicao). Retorna a mensagem de erro ou null se estiver ok.
@@ -66,6 +72,8 @@ namespace SistemaDeCadastro.APP.APP
                     medicationAdministration.MedicinePatientClinicalConditionId,
                     medicationAdministration.PatientId,
                     medicationAdministration.EmployeeId);
+                if (referenceError == null && await EmployeeIsInactive(medicationAdministration.EmployeeId))
+                    referenceError = InactiveEmployeeMessage;
                 if (referenceError != null)
                 {
                     ret.Success = false;
@@ -190,6 +198,11 @@ namespace SistemaDeCadastro.APP.APP
                     medicationAdministration.MedicinePatientClinicalConditionId,
                     medicationAdministration.PatientId,
                     medicationAdministration.EmployeeId);
+                // Na edicao so barra se trocar para um funcionario inativo; registros antigos dele seguem editaveis.
+                if (referenceError == null
+                    && medicationAdministration.EmployeeId != medicationAdministration1.EmployeeId
+                    && await EmployeeIsInactive(medicationAdministration.EmployeeId))
+                    referenceError = InactiveEmployeeMessage;
                 if (referenceError != null)
                 {
                     ret.Success = false;

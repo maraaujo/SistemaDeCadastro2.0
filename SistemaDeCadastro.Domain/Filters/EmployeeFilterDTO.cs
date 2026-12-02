@@ -12,6 +12,8 @@ namespace SistemaDeCadastro.Domain.Filters
         public string? Phone { get; set; }
         public string? Email { get; set; }
         public long? DepartmentId { get; set; }
+        // null traz ativos e inativos
+        public bool? Active { get; set; }
         public int Page { get; set; } = 1;
     }
 }

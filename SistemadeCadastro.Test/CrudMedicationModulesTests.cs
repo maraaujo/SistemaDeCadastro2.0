@@ -42,6 +42,9 @@ namespace SistemadeCadastro.Test
         private static readonly FakeUser UsuarioA = new(InstA, UserA, "Colaborador");
         private static readonly FakeUser UsuarioB = new(InstB, UserB, "Colaborador");
 
+        // Mesmo usuario da instituicao 1 com papel Administrador: excluir e ativar/inativar funcionario exigem esse papel.
+        private static readonly FakeUser AdminA = new(InstA, UserA, "Administrador");
+
         // Admin da plataforma sem UserId: usado so para semear e conferir (enxerga tudo, sem auditoria).
         private static readonly FakeUser Raiz = new(null, null, "Administrador");
 
@@ -297,14 +300,56 @@ namespace SistemadeCadastro.Test
                 id = e.Id;
             }
 
-            using (var ctx = Ctx(w.Db, UsuarioA))
+            using (var ctx = Ctx(w.Db, AdminA))
             {
-                var ret = await NewEmployeeApp(ctx, UsuarioA).Delete(id);
+                var ret = await NewEmployeeApp(ctx, AdminA).Delete(id);
                 Assert.True(ret.Success, ret.ErrorMessage);
             }
 
             using var check = Ctx(w.Db, Raiz);
             Assert.False(await check.Employees.AnyAsync(e => e.Id == id));
+        }
+
+        [Fact]
+        public async Task Employee_Delete_ByColaborador_IsBlocked()
+        {
+            var w = await SeedWorld();
+
+            using (var ctx = Ctx(w.Db, UsuarioA))
+            {
+                var ret = await NewEmployeeApp(ctx, UsuarioA).Delete(w.A.EmployeeId);
+                Assert.False(ret.Success);
+                Assert.Contains("administradores", ret.ErrorMessage);
+            }
+
+            using var check = Ctx(w.Db, Raiz);
+            Assert.True(await check.Employees.AnyAsync(e => e.Id == w.A.EmployeeId));
+        }
+
+        [Fact]
+        public async Task Employee_Inactivate_OnlyByAdmin()
+        {
+            var w = await SeedWorld();
+            UpdateEmployeeDTO Dto(bool active) => new()
+            {
+                Id = w.A.EmployeeId, Name = "Func A", Position = "Enfermeiro", Email = "f@a.com",
+                DepartmentId = w.A.DepartmentId, Active = active
+            };
+
+            using (var ctx = Ctx(w.Db, UsuarioA))
+            {
+                var ret = await NewEmployeeApp(ctx, UsuarioA).Update(Dto(false));
+                Assert.False(ret.Success);
+            }
+
+            using (var ctx = Ctx(w.Db, AdminA))
+            {
+                var ret = await NewEmployeeApp(ctx, AdminA).Update(Dto(false));
+                Assert.True(ret.Success, ret.ErrorMessage);
+            }
+
+            using var check = Ctx(w.Db, Raiz);
+            Assert.False((await check.Employees.SingleAsync(e => e.Id == w.A.EmployeeId)).Active);
         }
 
         [Fact]
@@ -813,6 +858,28 @@ namespace SistemadeCadastro.Test
             Status = "Administrado",
             Observations = "Tomou com agua"
         };
+
+        [Fact]
+        public async Task MedicationAdministration_Create_WithInactiveEmployee_IsBlocked()
+        {
+            var w = await SeedWorld();
+            using (var seed = Ctx(w.Db, Raiz))
+            {
+                var e = await seed.Employees.SingleAsync(x => x.Id == w.A.EmployeeId);
+                e.Active = false;
+                await seed.SaveChangesAsync();
+            }
+
+            using (var ctx = Ctx(w.Db, UsuarioA))
+            {
+                var ret = await NewAdministrationApp(ctx).Create(NewAdministrationDto(w.A, DateTime.Today.AddHours(9)));
+                Assert.False(ret.Success);
+                Assert.Contains("inativo", ret.ErrorMessage);
+            }
+
+            using var check = Ctx(w.Db, Raiz);
+            Assert.False(await check.MedicationAdministrations.AnyAsync());
+        }
 
         [Fact]
         public async Task MedicationAdministration_Create_Persists_AndBlocksDuplicateSameMinute()

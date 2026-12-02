@@ -45,6 +45,7 @@ namespace SistemaDeCadastro.Infra.Repository
                             Phone = e.Phone,
                             Position = e.Position,
                             AdmissionDate = e.AdmissionDate,
+                            Active = e.Active,
                         };
             if(!string.IsNullOrEmpty(filter.Name))
             {
@@ -69,6 +70,10 @@ namespace SistemaDeCadastro.Infra.Repository
             if (filter.DepartmentId.HasValue)
             {
                 query = query.Where(e => e.DepartmentId == filter.DepartmentId.Value);
+            }
+            if (filter.Active.HasValue)
+            {
+                query = query.Where(e => e.Active == filter.Active.Value);
             }
             if (filter.AdmissionDate.HasValue)
             {

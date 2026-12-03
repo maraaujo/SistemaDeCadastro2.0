@@ -3,6 +3,7 @@ using SistemaDeCadastro.Domain.DataTransferObject;
 using SistemaDeCadastro.Domain.Filters;
 using SistemaDeCadastro.Domain.Models.Stage;
 using SistemaDeCadastro.Domain.Pageds;
+using SistemaDeCadastro.Domain.Utils;
 using SistemaDeCadastro.Infra.Interface;
 using SistemaDeCadastro.Infra.Repository;
 
@@ -116,9 +117,23 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                var status = string.IsNullOrWhiteSpace(medicationAdministration.Status)
-                    ? "Administrado"
-                    : medicationAdministration.Status.Trim();
+                string status;
+                if (string.IsNullOrWhiteSpace(medicationAdministration.Status))
+                {
+                    status = MedicationStatus.Administrado;
+                }
+                else
+                {
+                    var normalized = MedicationStatus.Normalize(medicationAdministration.Status);
+                    if (normalized is null)
+                    {
+                        ret.Success = false;
+                        ret.IsBusinessExcpetion = true;
+                        ret.Message = ret.ErrorMessage = MedicationStatus.InvalidStatusMessage;
+                        return ret;
+                    }
+                    status = normalized;
+                }
 
                 MedicationAdministration administration = new()
                 {
@@ -134,9 +149,9 @@ namespace SistemaDeCadastro.APP.APP
                     ScheduledDateTime = scheduled,
 
                     AdministeredDateTime =
-                        SistemaDeCadastro.Domain.Utils.MedicationStatus.IsNotAdministered(status)
-                            ? null
-                            : medicationAdministration.AdministeredDateTime ?? now,
+                        MedicationStatus.HasAdministrationTime(status)
+                            ? medicationAdministration.AdministeredDateTime ?? now
+                            : null,
 
                     Status = status,
 
@@ -189,15 +204,26 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                medicationAdministration1.MedicinePatientClinicalConditionId = medicationAdministration.MedicinePatientClinicalConditionId;
+                var status = MedicationStatus.Normalize(medicationAdministration.Status);
+                if (status is null)
+                {
+                    ret.Success = false;
+                    ret.IsBusinessExcpetion = true;
+                    ret.Message = ret.ErrorMessage = MedicationStatus.InvalidStatusMessage;
+                    return ret;
+                }
+
+                medicationAdministration1.MedicinePatientClinicalConditionId =medicationAdministration.MedicinePatientClinicalConditionId;
                 medicationAdministration1.PatientId = medicationAdministration.PatientId;
                 medicationAdministration1.EmployeeId = medicationAdministration.EmployeeId;
                 medicationAdministration1.ScheduledDateTime = medicationAdministration.ScheduledDateTime;
                 medicationAdministration1.AdministeredDateTime =
-                    SistemaDeCadastro.Domain.Utils.MedicationStatus.IsNotAdministered(medicationAdministration.Status)
-                        ? null
-                        : medicationAdministration.AdministeredDateTime;
-                medicationAdministration1.Status = medicationAdministration.Status;
+                    MedicationStatus.HasAdministrationTime(status)
+                        ? medicationAdministration.AdministeredDateTime
+                          ?? medicationAdministration1.AdministeredDateTime
+                          ?? SistemaDeCadastro.Domain.Utils.DateTimeUtils.NowSaoPaulo()
+                        : null;
+                medicationAdministration1.Status = status;
                 medicationAdministration1.Observations = medicationAdministration.Observations;
 
                 await this._medicationAdministrationRepository.Update(medicationAdministration1);

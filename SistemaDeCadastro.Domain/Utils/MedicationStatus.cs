@@ -5,6 +5,22 @@ namespace SistemaDeCadastro.Domain.Utils
 {
     public static class MedicationStatus
     {
+        public const string Administrado = "Administrado";
+        public const string NaoAdministrado = "Não administrado";
+        public const string Atrasado = "Atrasado";
+        public const string Cancelado = "Cancelado";
+
+        public static readonly string[] All = { Administrado, NaoAdministrado, Atrasado, Cancelado };
+
+        public static string? Normalize(string? value) =>
+            All.FirstOrDefault(s => string.Equals(s, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        public static string InvalidStatusMessage =>
+            $"Status inválido. Use: {string.Join(", ", All)}.";
+
+        public static bool HasAdministrationTime(string status) =>
+            status == Administrado || status == Atrasado;
+
         public static readonly string[] Administered =
         {
             "Administrado", "Administrada", "Realizado", "Realizada",

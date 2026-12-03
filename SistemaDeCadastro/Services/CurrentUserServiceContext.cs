@@ -12,14 +12,12 @@ namespace SistemaDeCadastro.APP.APP
 {
     public class CurrentUserServiceContext : ICurrentUserServiceContext
     {
-        //objeto que tem os dados da requisição que chega no backend
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly string[] _adminRoles;
         public CurrentUserServiceContext(IHttpContextAccessor httpContextAccessor, IConfiguration configuration)
         {
             _httpContextAccessor = httpContextAccessor;
 
-            // Mesmos papeis da policy "SaasAdmin" (AdminBackoffice:Roles; padrao "Administrador").
             var roles = configuration.GetSection("AdminBackoffice:Roles").Get<string[]>();
             _adminRoles = roles == null || roles.Length == 0 ? new[] { "Administrador" } : roles;
         }
@@ -42,8 +40,6 @@ namespace SistemaDeCadastro.APP.APP
             }
         }
 
-        // Usuario logado: claim "UserId" do JWT (= LoginAccount.UserId, que e a
-        // chave referenciada pelo log_acesso.id_usuario).
         public long? UserId
         {
             get
@@ -57,7 +53,6 @@ namespace SistemaDeCadastro.APP.APP
             }
         }
 
-        // Papel do usuario logado: claim Role do JWT (= LoginAccount.UserType).
         public string? Role
         {
             get
@@ -79,8 +74,6 @@ namespace SistemaDeCadastro.APP.APP
             }
         }
 
-        // IP de origem. Atras de proxy/Cloud Run o IP real vem no X-Forwarded-For
-        // (o primeiro da lista); senao usa o IP da conexao.
         public string? IpAddress
         {
             get
@@ -101,7 +94,6 @@ namespace SistemaDeCadastro.APP.APP
                 if (string.IsNullOrWhiteSpace(ip))
                     return null;
 
-                // Coluna ip_acesso tem 45 caracteres.
                 return ip.Length > 45 ? ip[..45] : ip;
             }
         }

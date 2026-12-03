@@ -1,9 +1,5 @@
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    /// <summary>
-    /// Situação de uma consulta ao ViaCEP, permitindo que o chamador
-    /// trate cada caso sem depender de exceções.
-    /// </summary>
     public enum ViaCepStatus
     {
         Success,
@@ -12,11 +8,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         Unavailable
     }
 
-    /// <summary>
-    /// Resultado de uma consulta ao ViaCEP. A consulta nunca lança exceção para
-    /// indisponibilidade/timeout: retorna <see cref="ViaCepStatus.Unavailable"/>,
-    /// de modo que a falha da API externa não impeça o funcionamento do sistema.
-    /// </summary>
     public class ViaCepLookupResult
     {
         public ViaCepStatus Status { get; init; }

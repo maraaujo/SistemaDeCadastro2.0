@@ -36,9 +36,6 @@ namespace SistemaDeCadastro.APP.APP
             _currentUserService = currentUserService;
         }
 
-        // Os ids de medicamento, condicao clinica do acolhido e funcionario vem do
-        // cliente: todos precisam ser da instituicao do usuario (os repositorios ja
-        // aplicam o filtro de instituicao). Id 0/nulo = nao informado.
         private async Task<string?> ValidateReferences(long medicineId, long patientClinicalConditionId, long? responsibleEmployeeId)
         {
             if (medicineId != 0 && !await _medicineRepository.Any(m => m.Id == medicineId))
@@ -67,7 +64,6 @@ namespace SistemaDeCadastro.APP.APP
                 long medicineId;
                 long patientClinicalConditionId;
 
-                // Valida tudo antes de criar qualquer registro.
                 var referenceError = await ValidateReferences(
                     entity.MedicineDTO.Id,
                     entity.PatientClinicalConditionDTO.Id,
@@ -76,9 +72,6 @@ namespace SistemaDeCadastro.APP.APP
                     !await _patientRepository.Any(p => p.Id == entity.PatientId))
                     referenceError = "Acolhido não encontrado para a instituição do usuário logado.";
 
-                // O catalogo de condicoes clinicas e unico para todas as instituicoes e so o
-                // admin da plataforma inclui entradas nele: aqui so se reaproveita uma
-                // condicao ja cadastrada (pelo id ou pelo nome).
                 if (referenceError == null &&
                     entity.PatientClinicalConditionDTO.Id == 0 &&
                     entity.PatientClinicalConditionDTO.ClinicalConditionId == 0 &&
@@ -96,16 +89,12 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // 1. Resolve o medicamento.
                 if (entity.MedicineDTO.Id != 0)
                 {
                     medicineId = entity.MedicineDTO.Id;
                 }
                 else
                 {
-                    // Evita duplicados: reaproveita um medicamento ja existente com o mesmo
-                    // nome (ignora maiusc./minusc. e espacos). O filtro de instituicao ja e
-                    // aplicado pelo contexto (HasQueryFilter em Medicine).
                     var nomeMedicamento = (entity.MedicineDTO.Name ?? string.Empty).Trim();
                     var nomeMedicamentoLower = nomeMedicamento.ToLower();
 
@@ -124,9 +113,6 @@ namespace SistemaDeCadastro.APP.APP
                             Dosage = entity.MedicineDTO.Dosage,
                             Description = entity.MedicineDTO.Description,
                             AdministrationRoute = entity.MedicineDTO.AdministrationRoute,
-                            // Carimba a instituicao do usuario logado (mesmo criterio do MedicineApp).
-                            // Sem isso, o medicamento fica com InstitutionId nulo e o filtro de tenant
-                            // o exclui das telas (listagem e proximos medicamentos) para usuarios de instituicao.
                             InstitutionId = _currentUserService.InstitutionId
                         };
 
@@ -136,20 +122,16 @@ namespace SistemaDeCadastro.APP.APP
                     }
                 }
 
-                // 2. Se o vínculo acolhido + condição clínica não existir, cria
                 if (entity.PatientClinicalConditionDTO.Id == 0)
                 {
                     long clinicalConditionId;
 
-                    // 2.1 Resolve a condição clínica.
                     if (entity.PatientClinicalConditionDTO.ClinicalConditionId != 0)
                     {
                         clinicalConditionId = entity.PatientClinicalConditionDTO.ClinicalConditionId;
                     }
                     else
                     {
-                        // Evita duplicados: reaproveita condição clínica já existente com o
-                        // mesmo nome (ignora maiúsc./minúsc. e espaços).
                         var nomeCondicao = (entity.ClinicalConditionDTO.Name ?? string.Empty).Trim();
                         var nomeCondicaoLower = nomeCondicao.ToLower();
 
@@ -175,9 +157,6 @@ namespace SistemaDeCadastro.APP.APP
                         }
                     }
 
-                    // 2.2 Resolve o vínculo da condição com o acolhido, reaproveitando um
-                    // vínculo já existente (mesmo acolhido + mesma condição) para não
-                    // duplicar a cadeia condição → medicamento programado.
                     var vinculoExistente = (await _patientClinicalConditionRepository
                         .FindBy(l => l.PatientId == entity.PatientId && l.ClinicalConditionId == clinicalConditionId))
                         .FirstOrDefault();
@@ -206,8 +185,6 @@ namespace SistemaDeCadastro.APP.APP
                     patientClinicalConditionId = entity.PatientClinicalConditionDTO.Id;
                 }
 
-                // Impede programar o mesmo medicamento no mesmo horario para o mesmo
-                // acolhido/condicao (evita duplicados em "Proximos Medicamentos").
                 var jaProgramado = await _repo.FindBy(m =>
                     m.PatientClinicalConditionId == patientClinicalConditionId &&
                     m.MedicineId == medicineId &&
@@ -222,7 +199,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // 3. Cria o medicamento programado
                 var medicinePatientClinicalCondition = new MedicinePatientClinicalCondition
                 {
                     MedicineId = medicineId,
@@ -255,7 +231,6 @@ namespace SistemaDeCadastro.APP.APP
             var ret = new ApiResponse();
             try
             {
-
                 var existingEntity = (await _repo.FindBy(m => m.Id == entity.Id)).FirstOrDefault();
                 if (existingEntity == null)
                     return new ApiResponse { Success = false, ErrorMessage = "Medicamento programado não encontrado." };
@@ -299,8 +274,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // As administracoes referenciam o medicamento programado (FK Restrict): apaga
-                // as administracoes e depois a prescricao, na mesma transacao.
                 await _patientRepository.ExecuteInTransaction(async () =>
                 {
                     var administrations = await _medicationAdministrationRepository
@@ -316,16 +289,11 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        // Limpeza global: remove TODAS as administracoes e TODOS os medicamentos
-        // programados de TODAS as instituicoes. Operacao destrutiva e irreversivel,
-        // exclusiva do administrador da plataforma.
         public async Task<ApiResponse> DeleteAllScheduledMedicinesGlobal()
         {
             var ret = new ApiResponse();
             try
             {
-                // Defesa em profundidade: alem da policy SaasAdmin no controller,
-                // reforca aqui que so o admin da plataforma executa a limpeza global.
                 if (!_currentUserService.IsPlatformAdmin)
                 {
                     ret.Success = false;
@@ -336,17 +304,11 @@ namespace SistemaDeCadastro.APP.APP
                 var administracoesRemovidas = 0;
                 var programadosRemovidos = 0;
 
-                // As duas exclusoes rodam na mesma transacao: se a segunda falhar, a
-                // primeira e desfeita (nao fica historico apagado com prescricao orfa).
-                // Ordem importa: as administracoes referenciam os medicamentos
-                // programados (FK Restrict), entao removemos as filhas primeiro.
                 await _patientRepository.ExecuteInTransaction(async () =>
                 {
                     administracoesRemovidas = await _medicationAdministrationRepository.DeleteAllGlobal();
                     programadosRemovidos = await _repo.DeleteAllGlobal();
 
-                    // ExecuteDelete nao passa pela auditoria automatica do SaveChanges:
-                    // registra explicitamente quem fez a limpeza e quanto foi apagado.
                     if (_currentUserService.UserId.HasValue)
                     {
                         await _repo.LogGlobalCleanup(
@@ -374,8 +336,6 @@ namespace SistemaDeCadastro.APP.APP
             return await _repo.GetByPatientClinicalConditionId(patientClinicalConditionId);
         }
 
-        //implemntar job para ficar atualizando a lista de lembretes de medicamentos, e enviar notificação para o paciente
-     
        public async Task<PagedMedicinePatientClinicalConditionDTO> GetMedicinePatientClinicalConditionByFilter(MedicinePatientClinicalConditionFilterDTO filter)
         {
             return await _repo.GetMedicinePatientClinicalConditionByFilter(filter);

@@ -14,8 +14,6 @@ using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// CORS: so os enderecos do front listados em Cors:AllowedOrigins podem chamar a API
-// pelo navegador (em producao, defina tambem pela variavel Cors__AllowedOrigins__0).
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>()?
@@ -38,7 +36,6 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Connection String (lê senha de variável de ambiente se ausente)
 var baseConnection = builder.Configuration
     .GetConnectionString("DefaultConnection");
 
@@ -50,7 +47,6 @@ if (string.IsNullOrWhiteSpace(baseConnection))
 }
 
 var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
-// Se a senha não estiver na connection string, exige variável de ambiente
 if (!baseConnection.Contains("password=", StringComparison.OrdinalIgnoreCase) &&
     !baseConnection.Contains("pwd=", StringComparison.OrdinalIgnoreCase))
 {
@@ -66,7 +62,6 @@ if (!baseConnection.Contains("password=", StringComparison.OrdinalIgnoreCase) &&
 
 var connectionString = baseConnection;
 
-// DbContext
 builder.Services.AddDbContext<SistemaDeCadastroContext>(options =>
 {
     options.UseMySql(
@@ -74,8 +69,6 @@ builder.Services.AddDbContext<SistemaDeCadastroContext>(options =>
         ServerVersion.Parse("8.4.8-mysql")
     );
 
-    // O SQL de cada consulta so e escrito no console em desenvolvimento. Em producao
-    // isso gerava uma linha de log por comando executado (custo e ruido no Cloud Run).
     if (builder.Environment.IsDevelopment())
     {
         options.LogTo(
@@ -88,9 +81,6 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ILoginAttemptGuard, LoginAttemptGuard>();
 
-// Envio de e-mail (SMTP) usado no "esqueci minha senha". As configuracoes vem da secao
-// "Email"; a senha pode vir da variavel de ambiente SMTP_PASSWORD (como a do banco).
-// Sem SMTP configurado o sistema continua funcionando, apenas nao dispara o e-mail.
 var emailSettings = builder.Configuration.GetSection("Email").Get<EmailSettings>() ?? new EmailSettings();
 var smtpPasswordEnv = Environment.GetEnvironmentVariable("SMTP_PASSWORD");
 if (!string.IsNullOrWhiteSpace(smtpPasswordEnv))
@@ -100,8 +90,6 @@ if (!string.IsNullOrWhiteSpace(smtpPasswordEnv))
 builder.Services.AddSingleton(emailSettings);
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
-// Limite de requisicoes no login por IP de origem (complementa o bloqueio por
-// e-mail do LoginAttemptGuard). Atras do Cloud Run o IP vem do X-Forwarded-For.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -120,7 +108,6 @@ builder.Services.AddRateLimiter(options =>
         });
     });
 });
-// APPs
 builder.Services.AddScoped<IAuthApp, AuthApp>();
 builder.Services.AddScoped<IPatientApp, PatientApp>();
 builder.Services.AddScoped<IResponsibleApp, ResponsibleApp>();
@@ -147,7 +134,6 @@ builder.Services.AddScoped<IAdminOverviewApp, AdminOverviewApp>();
 builder.Services.AddScoped<IMaintenanceApp, MaintenanceApp>();
 builder.Services.AddScoped<ICurrentUserServiceContext, CurrentUserServiceContext>();
 builder.Services.AddScoped<IInternalAssistantApp, InternalAssistantApp>();
-// Repositories
 builder.Services.AddScoped<IPatientRepository, PatientRepository>();
 builder.Services.AddScoped<IResponsibleRepository, ResponsibleRepository>();
 builder.Services.AddScoped<IBloodTypeRepository, BloodTypeRepository>();
@@ -173,27 +159,21 @@ builder.Services.AddScoped<IInternalAssistantRepository, InternalAssistantReposi
 builder.Services.AddScoped<IAdminOverviewRepository, AdminOverviewRepository>();
 builder.Services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
 
-// Base Repository gen�rico
 builder.Services.AddScoped(
     typeof(IBaseRepository<>),
     typeof(BaseRepository<>)
 );
 
-// ViaCEP (integração externa via IHttpClientFactory / typed client)
 builder.Services.AddHttpClient<IViaCepClient, ViaCepClient>(client =>
 {
     client.BaseAddress = new Uri("https://viacep.com.br/");
-    // Timeout curto: a indisponibilidade da API externa não pode travar o sistema.
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 
-// AutoMapper
 builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 
-// Controllers
 builder.Services.AddControllers();
 
-// JWT Config
 var jwtSection = builder.Configuration.GetSection("Jwt");
 
 var jwtKey = jwtSection.GetValue<string>("Key");
@@ -215,7 +195,6 @@ if (string.IsNullOrWhiteSpace(jwtAudience))
     throw new InvalidOperationException("JWT Audience n�o configurado no appsettings.json.");
 }
 
-// Authentication JWT
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
     {
@@ -246,8 +225,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 Console.WriteLine("JWT ERRO: " + context.Exception.Message);
                 return Task.CompletedTask;
             },
-            // Token valido mas conta apagada, desativada ou com papel/instituicao
-            // alterados: rejeita na hora em vez de esperar o token expirar.
             OnTokenValidated = async context =>
             {
                 var authApp = context.HttpContext.RequestServices.GetRequiredService<IAuthApp>();
@@ -262,9 +239,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-// Policy do back-office: somente o administrador do SaaS (usuario autenticado,
-// com papel administrativo E sem vinculo a uma instituicao) enxerga a visao global.
-// Os papeis aceitos sao configuraveis (AdminBackoffice:Roles); o padrao e "Administrador".
 var adminRoles = builder.Configuration
     .GetSection("AdminBackoffice:Roles")
     .Get<string[]>();
@@ -284,12 +258,9 @@ builder.Services.AddAuthorization(options =>
             if (user?.Identity?.IsAuthenticated != true)
                 return false;
 
-            // Precisa possuir um dos papeis administrativos configurados.
             if (!adminRoles.Any(role => user.IsInRole(role)))
                 return false;
 
-            // Usuarios vinculados a uma instituicao NAO acessam a visao global
-            // (preserva o isolamento entre tenants). Admin da plataforma nao tem instituicao.
             var institutionId =
                 user.FindFirst("institutionId")?.Value ??
                 user.FindFirst("InstitutionId")?.Value;
@@ -298,7 +269,6 @@ builder.Services.AddAuthorization(options =>
         }));
 });
 
-// Swagger
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(c =>
@@ -335,13 +305,10 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// Os erros inesperados tratados nos Apps (ApiErrors.From) passam a sair pelo logger
-// da aplicacao: log estruturado, com nivel e stack trace, em vez de texto no stderr.
 SistemaDeCadastro.Domain.Models.Stage.ApiErrors.Logger = app.Services
     .GetRequiredService<ILoggerFactory>()
     .CreateLogger("SistemaDeCadastro.Erros");
 
-// Pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

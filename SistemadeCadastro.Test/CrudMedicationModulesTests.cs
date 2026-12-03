@@ -12,12 +12,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Testes de CRUD de ponta a ponta (App real + repositorios reais + contexto InMemory)
-    // para: funcionario, vinculo acolhido-funcionario, medicamento, medicamento programado,
-    // administracao de medicamento e agendamento. Cada teste usa um banco novo; a acao roda
-    // num contexto e a conferencia em outro (contexto novo), para provar que foi gravado.
-    // Todos os controllers desses modulos usam apenas [Authorize] (qualquer usuario logado),
-    // entao o usuario de teste e um colaborador comum de uma instituicao, como na API.
     public class CrudMedicationModulesTests
     {
         private const long InstA = 1;
@@ -38,14 +32,11 @@ namespace SistemadeCadastro.Test
             public string? Role { get; }
         }
 
-        // Usuario da instituicao 1 (como viria do JWT) e usuario da instituicao 2.
         private static readonly FakeUser UsuarioA = new(InstA, UserA, "Colaborador");
         private static readonly FakeUser UsuarioB = new(InstB, UserB, "Colaborador");
 
-        // Mesmo usuario da instituicao 1 com papel Administrador: excluir e ativar/inativar funcionario exigem esse papel.
         private static readonly FakeUser AdminA = new(InstA, UserA, "Administrador");
 
-        // Admin da plataforma sem UserId: usado so para semear e conferir (enxerga tudo, sem auditoria).
         private static readonly FakeUser Raiz = new(null, null, "Administrador");
 
         private static SistemaDeCadastroContext Ctx(string db, FakeUser user)
@@ -57,8 +48,6 @@ namespace SistemadeCadastro.Test
         }
 
         private static string NewDb() => "crud_med_" + Guid.NewGuid();
-
-        // ===== Semeadura =====
 
         private sealed class Seed
         {
@@ -79,8 +68,6 @@ namespace SistemadeCadastro.Test
             public Seed B = new();
         }
 
-        // Cria duas instituicoes completas (setor, acolhido, funcionario, condicao do acolhido,
-        // medicamento e medicamento programado as 07:00) e as contas de login dos usuarios.
         private static async Task<World> SeedWorld()
         {
             var w = new World { Db = NewDb() };
@@ -93,7 +80,6 @@ namespace SistemadeCadastro.Test
                 new LoginAccount { Id = UserA, UserId = UserA, Name = "User A", Email = "ua@a.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = InstA },
                 new LoginAccount { Id = UserB, UserId = UserB, Name = "User B", Email = "ub@b.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = InstB });
 
-            // Catalogo de condicoes clinicas e global (sem instituicao).
             var condition = new ClinicalCondition { Name = "Hipertensao", Description = "d", Type = "Cronica" };
             ctx.ClinicalConditions.Add(condition);
             await ctx.SaveChangesAsync();
@@ -191,7 +177,6 @@ namespace SistemadeCadastro.Test
             return ap.Id;
         }
 
-        // Mensagem clara = nao e a mensagem generica de erro inesperado (excecao capturada).
         private static void AssertClearError(ApiResponse ret)
         {
             Assert.False(ret.Success, "Esperava falha, mas a operacao retornou Success = true.");
@@ -199,8 +184,6 @@ namespace SistemadeCadastro.Test
             Assert.False(ret.ErrorMessage.StartsWith(ApiErrors.GenericMessage),
                 "Esperava mensagem clara, veio a mensagem generica de excecao: " + ret.ErrorMessage);
         }
-
-        // ===== Fabricas das Apps (mesmas dependencias da injecao da API) =====
 
         private static EmployeeApp NewEmployeeApp(SistemaDeCadastroContext ctx, FakeUser user) =>
             new(new EmployeeRepository(ctx), new DepartmentRepository(ctx), user);
@@ -222,10 +205,6 @@ namespace SistemadeCadastro.Test
 
         private static AppointmentApp NewAppointmentApp(SistemaDeCadastroContext ctx, FakeUser user) =>
             new(new AppointmentRepository(ctx), new PatientRepository(ctx), user);
-
-        // =====================================================================
-        // Funcionario (EmployeeController / EmployeeApp)
-        // =====================================================================
 
         [Fact]
         public async Task Employee_Create_PersistsInUserInstitution()
@@ -290,7 +269,6 @@ namespace SistemadeCadastro.Test
         public async Task Employee_Delete_RemovesRow()
         {
             var w = await SeedWorld();
-            // Funcionario sem nenhum vinculo, para a exclusao simples.
             long id;
             using (var seed = Ctx(w.Db, Raiz))
             {
@@ -365,8 +343,6 @@ namespace SistemadeCadastro.Test
         public async Task Employee_Delete_Referenced_ReturnsClearErrorAndKeepsRows()
         {
             var w = await SeedWorld();
-            // O funcionario semeado ja e responsavel por um medicamento programado; ganha
-            // tambem um vinculo com acolhido e uma administracao registrada.
             var linkId = await SeedPatientEmployee(w.Db, w.A);
             var maId = await SeedAdministration(w.Db, w.A, DateTime.Today.AddHours(7));
 
@@ -405,10 +381,6 @@ namespace SistemadeCadastro.Test
             var row = await check.Employees.SingleAsync(e => e.Id == w.A.EmployeeId);
             Assert.Equal("Funcionario a", row.Name);
         }
-
-        // =====================================================================
-        // Vinculo acolhido-funcionario (PatientEmployeeController / PatientEmployeeApp)
-        // =====================================================================
 
         [Fact]
         public async Task PatientEmployee_Create_Persists()
@@ -449,12 +421,11 @@ namespace SistemadeCadastro.Test
             Assert.Contains(paged.PatientEmployees, l => l.Id == linkId);
         }
 
-        // A listagem paginada deve mostrar a funcao gravada no vinculo e permitir filtrar por funcionario.
         [Fact]
         public async Task PatientEmployee_Select_FilterList_ShowsLinkFunctionAndFiltersByEmployee()
         {
             var w = await SeedWorld();
-            var linkId = await SeedPatientEmployee(w.Db, w.A); // funcao "Cuidador", cargo do funcionario "Enfermeiro"
+            var linkId = await SeedPatientEmployee(w.Db, w.A);
 
             using var ctx = Ctx(w.Db, UsuarioA);
             var app = NewPatientEmployeeApp(ctx);
@@ -542,10 +513,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("Cuidador", row.ResponsibilityFunction);
             Assert.Equal(w.A.PatientId, row.PatientId);
         }
-
-        // =====================================================================
-        // Medicamento (MedicineController / MedicineApp)
-        // =====================================================================
 
         [Fact]
         public async Task Medicine_Create_PersistsInUserInstitution()
@@ -635,7 +602,6 @@ namespace SistemadeCadastro.Test
         public async Task Medicine_Delete_Referenced_ReturnsClearErrorAndKeepsRows()
         {
             var w = await SeedWorld();
-            // O medicamento semeado esta em uso por um medicamento programado.
             using (var ctx = Ctx(w.Db, UsuarioA))
             {
                 var ret = await NewMedicineApp(ctx, UsuarioA).DeleteMedicine(new MedicineDTO { Id = w.A.MedicineId });
@@ -668,10 +634,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("Losartana a", (await check.Medicines.SingleAsync(m => m.Id == w.A.MedicineId)).Name);
         }
 
-        // =====================================================================
-        // Medicamento programado (MedicinePatientClinicalConditionController / App)
-        // =====================================================================
-
         private static CreateMedicinePatientClinicalConditionDTO NewScheduleDto(Seed s, TimeSpan time) => new()
         {
             PatientId = s.PatientId,
@@ -699,7 +661,6 @@ namespace SistemadeCadastro.Test
                 Assert.True(ret.Success, ret.ErrorMessage);
                 newId = Assert.IsType<long>(ret.Data);
 
-                // Mesmo medicamento, mesma condicao, mesmo horario: bloqueado.
                 var dup = await app.Create(NewScheduleDto(w.A, new TimeSpan(20, 0, 0)));
                 Assert.False(dup.Success);
                 Assert.True(dup.IsBusinessExcpetion);
@@ -762,7 +723,6 @@ namespace SistemadeCadastro.Test
         public async Task ScheduledMedicine_Delete_RemovesRow()
         {
             var w = await SeedWorld();
-            // O programado semeado nao tem administracoes: exclusao simples.
             using (var ctx = Ctx(w.Db, UsuarioA))
             {
                 var ret = await NewMpccApp(ctx, UsuarioA).Delete(w.A.MpccId);
@@ -798,13 +758,11 @@ namespace SistemadeCadastro.Test
 
             if (ret.Success)
             {
-                // Cascata: o programado e suas administracoes saem juntos (sem orfaos).
                 Assert.False(mpccExists);
                 Assert.False(maExists, "Programado excluido mas a administracao ficou orfa (FK quebrada).");
             }
             else
             {
-                // Bloqueio: mensagem clara e nada apagado.
                 AssertClearError(ret);
                 Assert.True(mpccExists);
                 Assert.True(maExists);
@@ -831,7 +789,6 @@ namespace SistemadeCadastro.Test
                 });
                 Assert.False(upd.Success);
 
-                // Tambem nao pode programar medicamento para o acolhido da instituicao 1.
                 var create = await app.Create(NewScheduleDto(w.A, new TimeSpan(22, 0, 0)));
                 Assert.False(create.Success);
 
@@ -843,10 +800,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("1 comp", row.PrescribedDosage);
             Assert.False(await check.MedicinePatientClinicalConditions.AnyAsync(m => m.AdministrationTime == new TimeSpan(22, 0, 0)));
         }
-
-        // =====================================================================
-        // Administracao de medicamento (MedicationAdministrationController / App)
-        // =====================================================================
 
         private static CreateMedicationAdministrationDTO NewAdministrationDto(Seed s, DateTime scheduled) => new()
         {
@@ -893,13 +846,11 @@ namespace SistemadeCadastro.Test
                 var ret = await app.Create(NewAdministrationDto(w.A, scheduled));
                 Assert.True(ret.Success, ret.ErrorMessage);
 
-                // Mesmo programado + mesmo acolhido no mesmo minuto (40s depois): bloqueado.
                 var dup = await app.Create(NewAdministrationDto(w.A, scheduled.AddSeconds(40)));
                 Assert.False(dup.Success);
                 Assert.True(dup.IsBusinessExcpetion);
                 Assert.Equal("Já existe esse medicamento cadastrado nesse horário.", dup.ErrorMessage);
 
-                // Minuto seguinte e permitido.
                 var next = await app.Create(NewAdministrationDto(w.A, scheduled.AddMinutes(1)));
                 Assert.True(next.Success, next.ErrorMessage);
             }
@@ -1004,7 +955,6 @@ namespace SistemadeCadastro.Test
                 });
                 Assert.False(upd.Success);
 
-                // Nem registrar dose para o acolhido da instituicao 1.
                 var create = await app.Create(NewAdministrationDto(w.A, DateTime.Today.AddHours(11)));
                 Assert.False(create.Success);
 
@@ -1017,10 +967,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("Administrado", row.Status);
             Assert.Equal(1, await check.MedicationAdministrations.CountAsync());
         }
-
-        // =====================================================================
-        // Agendamento (AppointmentController / AppointmentApp)
-        // =====================================================================
 
         [Fact]
         public async Task Appointment_Create_PersistsInUserInstitution()
@@ -1141,7 +1087,6 @@ namespace SistemadeCadastro.Test
                 });
                 Assert.False(upd.Success);
 
-                // Nem agendar para o acolhido da instituicao 1.
                 var create = await app.Create(new CreateAppointmentDTO
                 {
                     UserId = UserB, PatientId = w.A.PatientId, AppointmentType = "Hack", DateTime = DateTime.Today, Status = "Agendado"

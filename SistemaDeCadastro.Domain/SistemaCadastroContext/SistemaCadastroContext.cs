@@ -18,11 +18,8 @@ public partial class SistemaDeCadastroContext : DbContext
     {
         _currentUserService = currentUserService;
     }
-    // Id que nenhuma instituicao tem: usado quando o token nao traz instituicao e o
-    // usuario nao e admin da plataforma, para o filtro nao devolver nada (fail-closed).
     private const long NoInstitution = -1;
 
-    // null = sem filtro, somente para o admin da plataforma.
     private long? CurrentInstitutionId =>
         _currentUserService == null ? NoInstitution
         : _currentUserService.IsPlatformAdmin ? null
@@ -71,8 +68,6 @@ public partial class SistemaDeCadastroContext : DbContext
         x.Patient.InstitutionId == CurrentInstitutionId
     );
 
-        // Entidades filhas nao tem InstitutionId proprio: o isolamento vem pela
-        // navegacao ate o acolhido (ou agendamento) dono do registro.
         modelBuilder.Entity<Responsible>()
             .HasQueryFilter(x => CurrentInstitutionId == null || x.Patient.InstitutionId == CurrentInstitutionId);
 
@@ -90,8 +85,6 @@ public partial class SistemaDeCadastroContext : DbContext
         modelBuilder.Entity<Payment>()
             .HasQueryFilter(x => CurrentInstitutionId == null || x.Appointment.InstitutionId == CurrentInstitutionId);
 
-        // Cada instituicao so enxerga os logs dos proprios usuarios; o admin da
-        // plataforma (sem instituicao) enxerga todos.
         modelBuilder.Entity<AccessLog>()
             .HasQueryFilter(x =>
                 CurrentInstitutionId == null ||
@@ -168,7 +161,6 @@ public partial class SistemaDeCadastroContext : DbContext
                 .HasMaxLength(150)
                 .IsRequired();
 
-           
             entity.Property(e => e.BirthDate)
                 .HasColumnName("data_nascimento")
                 .HasColumnType("date");
@@ -629,10 +621,6 @@ public partial class SistemaDeCadastroContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-        
-
-        
-
         modelBuilder.Entity<Medicine>(entity =>
         {
             entity.ToTable("medicamentos");
@@ -943,8 +931,6 @@ public partial class SistemaDeCadastroContext : DbContext
                 .HasForeignKey(e => e.InstitutionId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
-
-      
 
         modelBuilder.Entity<Payment>(entity =>
         {

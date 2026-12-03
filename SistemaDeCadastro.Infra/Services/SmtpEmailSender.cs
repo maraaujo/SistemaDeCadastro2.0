@@ -20,7 +20,6 @@ namespace SistemaDeCadastro.Infra.Services
         {
             if (!_settings.IsConfigured)
             {
-                // Sem SMTP configurado nao ha como enviar; o chamador decide o que fazer.
                 Console.Error.WriteLine("[EMAIL] SMTP nao configurado (secao 'Email'); e-mail nao enviado.");
                 return false;
             }
@@ -52,7 +51,6 @@ namespace SistemaDeCadastro.Infra.Services
             }
             catch (Exception ex)
             {
-                // Falha de envio nao pode travar o fluxo nem vazar detalhes ao cliente.
                 Console.Error.WriteLine($"[EMAIL] Falha ao enviar e-mail: {ex}");
                 return false;
             }

@@ -23,7 +23,6 @@ namespace SistemaDeCadastro.Domain.Models.Stage
         public virtual Institution Institution { get; set; }
         public DateTime AdmissionDate { get; set; }
 
-        // Funcionario que saiu da instituicao fica inativo em vez de ser apagado: o historico continua apontando para ele.
         public bool Active { get; set; } = true;
 
         public long? DepartmentId { get; set; }

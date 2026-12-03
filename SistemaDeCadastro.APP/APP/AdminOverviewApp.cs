@@ -6,8 +6,6 @@ using SistemaDeCadastro.Infra.Interface;
 
 namespace SistemaDeCadastro.APP.APP
 {
-    // Servico de aplicacao do back-office (somente leitura). Valida o parametro de
-    // periodo e delega as agregacoes ao repositorio, sempre sobre o banco real.
     public class AdminOverviewApp : IAdminOverviewApp
     {
         private readonly IAdminOverviewRepository _repo;
@@ -138,7 +136,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        // Periodo aceito: 30d | 90d | 12m. Qualquer outro valor cai no padrao (90d).
         private static string NormalizePeriod(string? period)
         {
             if (string.IsNullOrWhiteSpace(period))

@@ -31,27 +31,20 @@ namespace SistemaDeCadastro.APP.APP
                     ret.ErrorMessage = "Informe uma pergunta para o assistente.";
                     return ret;
                 }
-                //serve para padronizar textos em Unicode,
-                //garantindo que caracteres equivalentes formados
-                //por códigos diferentes tenham uma representação binária idêntica 
                 var question = NormalizeText(dto.Question);
                 string answer;
-                //medicamento atrasado
                 if (IsDelayedMedicinesQuestion(question))
                 {
                     answer = await AnswerDelayedMedicinesQuestion(dto);
                 }
-                //medicamento paciente
                 else if (dto.PatientId !=  0)
                 {
                     answer = await AnswerPatientMedicineQuestion(dto);
                 }
-                //administração de remédios hoje
                 else if (IsTodayAdministrationsQuestion(question))
                 {
                     answer = await AnswerTodayAdministrationsQuestion(dto);
                 }
-                //resumo geral do dia 
                 else if (IsDailySummaryQuestion(question))
                 {
                     answer = await AnswerDailySummaryQuestion(dto);
@@ -79,7 +72,6 @@ namespace SistemaDeCadastro.APP.APP
                 || question.Contains("remedio atrasado")
                 || question.Contains("medicamento atrasado");
         }
-        //se encontrar alguma dessas palavras ele retorna true
 
         private bool IsPatientMedicineQuestion(string question)
         {
@@ -108,11 +100,9 @@ namespace SistemaDeCadastro.APP.APP
                 || question.Contains("como esta o dia")
                 || question.Contains("situacao de hoje");
         }
-        //metodo para pegar os remedios do dia 
         private async Task<string> AnswerDelayedMedicinesQuestion(AskInternalAssistantDTO dto)
         {
             var now = DateTime.Now;
-            //foi passado o ReferenceDate
             var today = dto.ReferenceDate?.Date ?? now.Date;
 
             var scheduledMedicines = await (
@@ -141,7 +131,6 @@ namespace SistemaDeCadastro.APP.APP
                     mpcc.AdministrationTime,
                     ResponsibleEmployeeName = employee != null ? employee.Name : "Não informado"
                 }).ToListAsync();
-            //var atrasado pe
             var delayed = scheduledMedicines
                 .Select(x => new
                 {
@@ -160,7 +149,6 @@ namespace SistemaDeCadastro.APP.APP
 
             if (!delayed.Any())
                 return "Não há medicamentos atrasados no momento.";
-
 
             var administrationsToday = await context.MedicationAdministrations
                .AsNoTracking()
@@ -326,7 +314,6 @@ namespace SistemaDeCadastro.APP.APP
 
             return sb.ToString();
         }
-        //resumo do dia
         private async Task<string> AnswerDailySummaryQuestion(AskInternalAssistantDTO dto)
         {
             var now = DateTime.Now;

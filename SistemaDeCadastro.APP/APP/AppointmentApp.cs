@@ -54,7 +54,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Atribui os valores do DTO para a entidade Appointment e forçar InstitutionId vindo do usuário logado
                 var appointment = new Appointment
                 {
                     UserId = entity.UserId,
@@ -83,7 +82,6 @@ namespace SistemaDeCadastro.APP.APP
             var ret = new ApiResponse();
             try
             {
-
                 var existingAppointment = (await _repo.FindBy(a => a.Id == entity.Id)).FirstOrDefault();
                 if (existingAppointment == null)
                 {
@@ -92,8 +90,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // O acolhido informado tambem precisa ser da instituicao do usuario
-                // (o repositorio de pacientes ja aplica o filtro de instituicao).
                 if (entity.PatientId != existingAppointment.PatientId &&
                     !await _patientRepository.Any(p => p.Id == entity.PatientId))
                 {
@@ -102,7 +98,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Atualiza os campos do agendamento existente com os valores do DTO
                 existingAppointment.PatientId = entity.PatientId;
                 existingAppointment.AppointmentType = entity.AppointmentType;
                 existingAppointment.DateTime = entity.DateTime;

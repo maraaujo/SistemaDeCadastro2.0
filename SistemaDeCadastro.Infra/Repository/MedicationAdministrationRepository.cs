@@ -22,8 +22,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return await this.FindBy(c => c.Id == ind);
         }
 
-        // Apaga todas as administracoes de todas as instituicoes (ignora o filtro de
-        // tenant). Retorna a quantidade de linhas removidas.
         public async Task<int> DeleteAllGlobal()
         {
             return await _context.MedicationAdministrations
@@ -35,9 +33,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return await this.FindBy(c => c.Status == status);
         }
 
-        // Delete vem do BaseRepository. O metodo que existia aqui chamava a si mesmo
-        // (this.Delete) e o StackOverflow derrubava o processo inteiro da API.
-
         public async Task<PagedMedicationAdministrationDTO> GetMedicationAdministrationByFilter(MedicationAdministrationFilterDTO filter)
         {
             var page = filter.Page <= 0 ? 1 : filter.Page; 
@@ -45,8 +40,6 @@ namespace SistemaDeCadastro.Infra.Repository
 
             var query = from m in _context.MedicationAdministrations
                         join p in _context.Patients on m.PatientId equals p.Id
-                        // Funcionario e opcional no registro: LEFT JOIN para a administracao
-                        // sem funcionario nao sumir do historico.
                         join e in _context.Employees on m.EmployeeId equals (long?)e.Id into eGroup
                         from e in eGroup.DefaultIfEmpty()
                         join mpcc in _context.MedicinePatientClinicalConditions
@@ -71,8 +64,6 @@ namespace SistemaDeCadastro.Infra.Repository
                             Status = m.Status,
                             Observations = m.Observations,
                             CreatedAt = m.CreatedAt,
-                            // Horario planejado do medicamento programado (para exibir o
-                            // "horario previsto" e a "proxima medicacao" na tela de historico).
                             AdministrationTime = mpcc != null ? mpcc.AdministrationTime : null
                         };
             if(filter.Id.HasValue)
@@ -92,7 +83,6 @@ namespace SistemaDeCadastro.Infra.Repository
             }
             if (filter.ScheduledDateTime.HasValue)
             {
-
                 var startTime = filter.ScheduledDateTime.Value;
                 var endTime = startTime.Add(TimeSpan.FromMinutes(1));
 
@@ -124,9 +114,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .Take(ret.ItensPerPage)
                 .ToListAsync();
 
-            // Preenche a "proxima medicacao" (hoje + horario planejado) com fuso explicito,
-            // e, para registros antigos cujo horario previsto veio zerado (00:00), usa o
-            // horario planejado do medicamento programado como horario previsto.
             var today = SistemaDeCadastro.Domain.Utils.DateTimeUtils.NowSaoPaulo().Date;
             foreach (var dto in ret.MedicationAdministration)
             {
@@ -147,12 +134,10 @@ namespace SistemaDeCadastro.Infra.Repository
 
         public async Task<List<MedicineReminderDTO>> GetMedicineReminders()
         {
-            
             var now = SistemaDeCadastro.Domain.Utils.DateTimeUtils.NowSaoPaulo();
             var today = now.Date;
             var tomorrow = today.AddDays(1);
 
-            //administradas hoje
             var administrationsToday = await _context.MedicationAdministrations
                 .AsNoTracking()
                 .Where(x =>
@@ -163,9 +148,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .Select(x => new { x.MedicinePatientClinicalConditionId, x.PatientId })
                 .ToListAsync();
 
-            /*
-                Busca todos os medicamentos programados para hoje.
-            */
             var query =
                 from mpcc in _context.MedicinePatientClinicalConditions.AsNoTracking()
 
@@ -205,47 +187,15 @@ namespace SistemaDeCadastro.Infra.Repository
                         var result = items
                             .Select(item =>
                             {
-                                /*
-                                    Monta a data/hora prevista real.
-
-                                    Exemplo:
-                                    today = 2026-08-24 00:00:00
-                                    AdministrationTime = 10:45:00
-
-                                    Resultado:
-                                    nextDoseDateTime = 2026-08-24 10:45:00
-                                */
                                 var nextDoseDateTime = today.Add(item.AdministrationTime.Value);
 
-                                /*
-                                    Verifica se a dose de hoje deste medicamento programado já foi
-                                    tratada, ou seja, se já existe um registro para ela hoje.
-
-                                    item = medicamento programado que aparece em "Próximos Medicamentos"
-                                    a = registro já salvo em "Administração de Medicamentos"
-
-                                    Não vamos comparar o horário exato aqui, porque seus registros antigos
-                                    salvaram ScheduledDateTime como 00:00:00.
-
-                                    Vale qualquer registro do dia: dose administrada OU registrada
-                                    como "Não administrado"/"Cancelado". Nos dois casos a equipe já
-                                    decidiu o que fazer com a dose, então o lembrete sai da lista.
-                                    Quem diferencia "dada" de "não dada" é o relatório do dia.
-                                */
                                 var alreadyAdministered = administrationsToday.Any(a =>
                                      a.MedicinePatientClinicalConditionId == item.MedicinePatientClinicalConditionId &&
                                      a.PatientId == item.PatientId);
 
-                                /*
-                                    Se a dose de hoje já foi registrada, não deve aparecer mais
-                                    na tela de Próximos Medicamentos.
-                                */
                                 if (alreadyAdministered)
                         return null;
 
-                    // Arredonda SEMPRE para cima (em modulo), para a contagem nunca mostrar
-                    // menos tempo do que realmente falta (evita a sensacao de "comer um
-                    // minuto" ao truncar os segundos). Ex.: faltando 1min50s -> "Em 2 min".
                     var totalMinutes = (nextDoseDateTime - now).TotalMinutes;
                     var minutesRemaining = totalMinutes >= 0
                         ? (int)Math.Ceiling(totalMinutes)
@@ -262,7 +212,6 @@ namespace SistemaDeCadastro.Infra.Repository
                         Dosage = item.Dosage,
                         Frequency = item.Frequency,
                         AdministrationTime = item.AdministrationTime,
-                        // Envia com fuso explicito (-03:00) para o front calcular o instante certo.
                         NextDoseDateTime = SistemaDeCadastro.Domain.Utils.DateTimeUtils.ToSaoPauloOffset(nextDoseDateTime),
                         MinutesRemaining = minutesRemaining,
                         AlertText = alertText,
@@ -276,7 +225,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return result;
         }
 
-        // Monta o texto de alerta em horas/minutos (ex.: "Em 2h 05min", "Atrasado há 1h 10min").
         private static string BuildAlertText(int minutesRemaining)
         {
             if (minutesRemaining == 0)
@@ -298,17 +246,12 @@ namespace SistemaDeCadastro.Infra.Repository
             return atrasado ? $"Atrasado há {tempo}" : $"Em {tempo}";
         }
 
-        // Relatorio de medicamentos do dia: todos os medicamentos programados para a data de
-        // referencia (hoje, por padrao) com o status calculado (Administrado / Nao administrado /
-        // Cancelado / Atrasado / Pendente). Opcionalmente filtra por um acolhido (paciente).
         public async Task<List<DailyMedicationReportItemDTO>> GetDailyMedicationReport(DateTime? referenceDate, long? patientId)
         {
             var now = SistemaDeCadastro.Domain.Utils.DateTimeUtils.NowSaoPaulo();
             var day = (referenceDate ?? now).Date;
             var nextDay = day.AddDays(1);
 
-            // Intervalo (>= dia e < dia seguinte) em vez de ".Date == dia", para o
-            // banco poder usar indice nas colunas de data.
             var administrationsOnDay = await _context.MedicationAdministrations
                 .AsNoTracking()
                 .Where(x =>
@@ -357,12 +300,9 @@ namespace SistemaDeCadastro.Infra.Repository
                             a.PatientId == item.PatientId)
                         .ToList();
 
-                    // Dose efetivamente dada (o status decide; registro "Não administrado"
-                    // ou "Cancelado" nunca conta como dada, mesmo que tenha horario gravado).
                     var administration = records.FirstOrDefault(a =>
                         SistemaDeCadastro.Domain.Utils.MedicationStatus.WasGiven(a.Status, a.AdministeredDateTime));
 
-                    // Dose registrada como nao dada (recusa, cancelamento...).
                     var notGiven = administration == null
                         ? records.FirstOrDefault(a =>
                             SistemaDeCadastro.Domain.Utils.MedicationStatus.IsNotAdministered(a.Status))

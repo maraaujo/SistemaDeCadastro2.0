@@ -2,10 +2,6 @@ using System.Linq;
 
 namespace SistemaDeCadastro.Domain.Validators
 {
-    /// <summary>
-    /// Regra minima de senha das contas de acesso: pelo menos 8 caracteres,
-    /// com ao menos uma letra e um numero.
-    /// </summary>
     public static class PasswordValidator
     {
         public const int MinLength = 8;

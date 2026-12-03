@@ -4,10 +4,6 @@ using SistemaDeCadastro.Domain.DataTransferObject;
 
 namespace SistemaDeCadastro.Infra.Interface
 {
-    /// <summary>
-    /// Consultas agregadas (somente leitura) que alimentam a Visão geral do
-    /// back-office administrativo do SaaS, todas sobre o banco real da aplicação.
-    /// </summary>
     public interface IAdminOverviewRepository
     {
         Task<AdminOverviewKpisDTO> GetKpis(string period);

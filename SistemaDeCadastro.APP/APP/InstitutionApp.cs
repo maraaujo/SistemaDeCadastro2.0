@@ -33,7 +33,6 @@ namespace SistemaDeCadastro.APP.APP
                     Name = entity.Name,
                     Cnpj = entity.Cnpj,
                     Email = entity.Email,
-                    // Armazena apenas os números; a máscara fica para o frontend.
                     Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone),
                     Active = entity.Active,
                     CreatedAt = DateTime.Now
@@ -76,7 +75,6 @@ namespace SistemaDeCadastro.APP.APP
                 existing.Name = entity.Name;
                 existing.Cnpj = entity.Cnpj;
                 existing.Email = entity.Email;
-                // Armazena apenas os números; a máscara fica para o frontend.
                 existing.Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone);
                 existing.Active = entity.Active;
 

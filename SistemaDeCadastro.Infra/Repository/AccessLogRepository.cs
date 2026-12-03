@@ -33,9 +33,6 @@ namespace SistemaDeCadastro.Infra.Repository
                                  .Where(a => a.UserId == userId)
                                  .ToListAsync();
         }
-        // Os registros mais recentes, limitados a "max". O log cresce a cada gravacao
-        // feita no sistema; devolver a tabela inteira de uma vez nao escala. Para
-        // navegar no historico completo existe o filtro paginado abaixo.
         public async Task<List<AccessLog>> GetRecent(int max)
         {
             return await _context.AccessLogs

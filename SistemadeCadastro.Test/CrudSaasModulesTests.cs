@@ -12,10 +12,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Testes de CRUD (criar, consultar, alterar, excluir) dos modulos do SaaS:
-    // Instituicao, Plano, Assinatura, Pagamento de assinatura, Pagamento e Conta de acesso.
-    // Cada teste usa a App real + repositorio real sobre um banco InMemory novo,
-    // com um contexto para a acao e outro contexto novo para conferir o que foi gravado.
     public class CrudSaasModulesTests
     {
         private const long Inst = 1;
@@ -34,13 +30,10 @@ namespace SistemadeCadastro.Test
             public string? Role { get; }
         }
 
-        // Admin da plataforma (policy SaasAdmin): Administrador sem instituicao.
         private static readonly FakeUser PlatformAdmin = new(null, 1, "Administrador");
 
-        // Usuario de instituicao (rotas sem policy SaasAdmin, ex.: Payment).
         private static readonly FakeUser InstitutionUser = new(Inst, 10, "Colaborador");
 
-        // Usuario sem UserId: usado so para semear dados (nao gera auditoria e nao filtra instituicao).
         private static readonly FakeUser Seeder = new(null, null, "Administrador");
 
         private static SistemaDeCadastroContext CreateContext(string dbName, FakeUser user)
@@ -54,7 +47,6 @@ namespace SistemadeCadastro.Test
 
         private static string NewDb() => "crud_saas_" + Guid.NewGuid();
 
-        // Semeia instituicoes 1 e 2, o admin da plataforma (id 1) e o usuario da instituicao (id 10).
         private static async Task SeedBase(string db)
         {
             using var ctx = CreateContext(db, Seeder);
@@ -88,7 +80,6 @@ namespace SistemadeCadastro.Test
             return sub.Id;
         }
 
-        // Semeia acolhido + agendamento da instituicao (o pagamento e filtrado pela instituicao do agendamento).
         private static async Task<long> SeedAppointment(string db, long institutionId, string suffix)
         {
             using var ctx = CreateContext(db, Seeder);
@@ -122,10 +113,6 @@ namespace SistemadeCadastro.Test
             await ctx.SaveChangesAsync();
             return payment.Id;
         }
-
-        // =====================================================================
-        // Instituicao (todas as rotas de escrita e o GetAll usam a policy SaasAdmin)
-        // =====================================================================
 
         private static InstitutionApp InstitutionAppFor(SistemaDeCadastroContext ctx) => new(new InstitutionRepository(ctx));
 
@@ -239,10 +226,6 @@ namespace SistemadeCadastro.Test
             Assert.True(await check.Institutions.AnyAsync(i => i.Id == Inst));
         }
 
-        // =====================================================================
-        // Plano (leitura: qualquer autenticado; escrita: policy SaasAdmin)
-        // =====================================================================
-
         private static PlanApp PlanAppFor(SistemaDeCadastroContext ctx) => new(new PlanRepository(ctx));
 
         [Fact]
@@ -279,7 +262,6 @@ namespace SistemadeCadastro.Test
             await SeedBase(db);
             var planId = await SeedPlan(db);
 
-            // Leitura de planos e liberada para usuario de instituicao.
             using var ctx = CreateContext(db, InstitutionUser);
             var app = PlanAppFor(ctx);
 
@@ -350,10 +332,6 @@ namespace SistemadeCadastro.Test
             Assert.False(await check.Plans.AnyAsync(p => p.Id == planId));
         }
 
-        // =====================================================================
-        // Assinatura (CRUD com policy SaasAdmin; GetActiveByInstitution para a propria instituicao)
-        // =====================================================================
-
         private static SubscriptionApp SubscriptionAppFor(SistemaDeCadastroContext ctx) => new(new SubscriptionRepository(ctx));
 
         [Fact]
@@ -407,7 +385,6 @@ namespace SistemadeCadastro.Test
             Assert.Null(missing.Data);
         }
 
-        // Assinatura criada pela propria App deve aparecer como a assinatura ativa da instituicao.
         [Fact]
         public async Task Subscription_Select_GetActiveByInstitution_ReturnsCreatedSubscription()
         {
@@ -466,8 +443,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("ext-2", saved.ExternalSubscriptionId);
         }
 
-        // Alterar a assinatura (ex.: trocar o plano) nao pode zerar a data de inicio para "agora":
-        // deve gravar a data de inicio enviada no DTO.
         [Fact]
         public async Task Subscription_Update_KeepsStartDateFromDto()
         {
@@ -514,10 +489,6 @@ namespace SistemadeCadastro.Test
             using var check = CreateContext(db, PlatformAdmin);
             Assert.False(await check.Subscriptions.AnyAsync(s => s.Id == subId));
         }
-
-        // =====================================================================
-        // Pagamento de assinatura (controller inteiro com policy SaasAdmin)
-        // =====================================================================
 
         private static SubscriptionPaymentApp SubscriptionPaymentAppFor(SistemaDeCadastroContext ctx) =>
             new(new SubscriptionPaymentRepository(ctx));
@@ -648,10 +619,6 @@ namespace SistemadeCadastro.Test
             Assert.False(await check.SubscriptionPayments.AnyAsync(p => p.Id == spId));
         }
 
-        // =====================================================================
-        // Pagamento (qualquer usuario autenticado; filtrado pela instituicao do agendamento)
-        // =====================================================================
-
         private static PaymentApp PaymentAppFor(SistemaDeCadastroContext ctx) =>
             new(new PaymentRepository(ctx), new AppointmentRepository(ctx));
 
@@ -770,10 +737,6 @@ namespace SistemadeCadastro.Test
             Assert.False(string.IsNullOrWhiteSpace(ret.ErrorMessage));
         }
 
-        // =====================================================================
-        // Conta de acesso (Create ja coberto em LoginAccountCreateAndDeleteTests)
-        // =====================================================================
-
         private static LoginAccountApp LoginAccountAppFor(SistemaDeCadastroContext ctx, FakeUser user) =>
             new(new LoginAccountRepository(ctx), user);
 
@@ -809,7 +772,6 @@ namespace SistemadeCadastro.Test
                 Assert.Null(await app.GetById(999));
             }
 
-            // Admin de instituicao so ve contas da propria instituicao.
             var institutionAdmin = new FakeUser(Inst, 10, "Administrador");
             using (var ctx = CreateContext(db, institutionAdmin))
             {

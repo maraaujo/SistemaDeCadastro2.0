@@ -67,7 +67,6 @@ namespace SistemaDeCadastro.Controller.V1
         [HttpPost("CreateLoginAccount")]
         public async Task<IActionResult> CreateLoginAccount(CreateLoginAccountDTO entity)
         {
-            // CreateLoginAccount DTO exists as CreateLoginAccount in Domain.DataTransferObject
             var ret = await _app.Create(entity);
             return Ok(ret);
         }

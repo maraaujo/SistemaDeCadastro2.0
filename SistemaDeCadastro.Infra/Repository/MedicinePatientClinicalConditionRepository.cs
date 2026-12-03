@@ -24,10 +24,6 @@ namespace SistemaDeCadastro.Infra.Repository
             _context = context;
         }
       
-        // Apaga todos os medicamentos programados de todas as instituicoes.
-        // IgnoreQueryFilters garante o alcance global; ExecuteDeleteAsync emite um
-        // unico DELETE no banco. Chame APENAS depois de remover as administracoes
-        // dependentes (FK). Retorna a quantidade de linhas removidas.
         public async Task<int> DeleteAllGlobal()
         {
             return await _context.MedicinePatientClinicalConditions
@@ -35,8 +31,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .ExecuteDeleteAsync();
         }
 
-        // Registra na trilha de auditoria (log_acesso) a limpeza global, ja que
-        // ExecuteDeleteAsync nao dispara a auditoria automatica do SaveChanges.
         public async Task LogGlobalCleanup(long userId, string? ipAddress, int scheduledRemoved, int administrationsRemoved)
         {
             _context.AccessLogs.Add(new AccessLog
@@ -120,7 +114,6 @@ namespace SistemaDeCadastro.Infra.Repository
             {
                 query = query.Where(mp => mp.ResponsibleEmployeeId == filter.ResponsibleEmployeeId.Value);
             }
-
 
             if (!string.IsNullOrWhiteSpace(filter.MedicineName))
             {

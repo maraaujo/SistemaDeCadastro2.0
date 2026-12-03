@@ -12,9 +12,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Regressao dos problemas encontrados na revisao de codigo: prescricao duplicada
-    // ao editar o acolhido, dose "nao administrada" contando como dada e exclusao de
-    // acolhido que deixava registros dependentes para tras.
     public class CodeReviewFixesTests
     {
         private const long Inst = 1;
@@ -36,7 +33,6 @@ namespace SistemadeCadastro.Test
             public long PatientId, ConditionId, MedicineId, ScheduledId;
         }
 
-        // Um acolhido com uma condicao clinica e um medicamento programado para as 08:00.
         private static async Task<Seed> SeedPatientWithMedicine(string db)
         {
             using var ctx = NewContext(db);
@@ -101,10 +97,6 @@ namespace SistemadeCadastro.Test
             PrescribedDosage = "1 comp", Frequency = frequency, AdministrationTime = time, Observations = ""
         };
 
-        // ------------------------------------------------------------------
-        // Edicao do acolhido nao pode duplicar as prescricoes ja existentes
-        // ------------------------------------------------------------------
-
         [Fact]
         public async Task DetailsPatient_ReturnsScheduledMedicinesWithPrescriptionId()
         {
@@ -154,7 +146,6 @@ namespace SistemadeCadastro.Test
 
             using (var ctx = NewContext(db))
             {
-                // Tela antiga (ou item reenviado) manda id 0 para uma prescricao que ja existe.
                 var ret = await NewPatientApp(ctx).UpdatePatient(new PatientDTO
                 {
                     Id = s.PatientId,
@@ -221,10 +212,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal(1, await check.MedicinePatientClinicalConditions.CountAsync());
         }
 
-        // ------------------------------------------------------------------
-        // Dose "nao administrada" nao pode contar como dose dada
-        // ------------------------------------------------------------------
-
         [Theory]
         [InlineData("Não administrado", "Não administrado")]
         [InlineData("Cancelado", "Cancelado")]
@@ -257,7 +244,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal(expectedReportStatus, item.Status);
             Assert.Null(item.AdministeredDateTime);
 
-            // A dose ja foi tratada hoje: nao deve continuar na lista de lembretes.
             Assert.Empty(await repo.GetMedicineReminders());
         }
 
@@ -311,10 +297,6 @@ namespace SistemadeCadastro.Test
                 .GetMedicationAdministrationByFilter(new SistemaDeCadastro.Domain.Filters.MedicationAdministrationFilterDTO { Page = 1 });
             Assert.Single(page.MedicationAdministration);
         }
-
-        // ------------------------------------------------------------------
-        // Excluir acolhido remove tudo o que depende dele
-        // ------------------------------------------------------------------
 
         [Fact]
         public async Task DeletePatient_RemovesScheduledMedicinesAdministrationsAndOtherDependents()

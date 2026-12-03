@@ -9,11 +9,6 @@ using SistemaDeCadastro.Infra.Interface;
 
 namespace SistemaDeCadastro.Infra.Services
 {
-    /// <summary>
-    /// Implementação do <see cref="IViaCepClient"/> usando <see cref="HttpClient"/>.
-    /// O HttpClient é fornecido pelo IHttpClientFactory (registrado via AddHttpClient no
-    /// projeto de API), não sendo instanciado diretamente nem chamado a partir de Controllers.
-    /// </summary>
     public class ViaCepClient : IViaCepClient
     {
         public const string HttpClientName = "ViaCep";
@@ -27,7 +22,6 @@ namespace SistemaDeCadastro.Infra.Services
 
         public async Task<ViaCepLookupResult> GetAddressByCepAsync(string? cep, CancellationToken cancellationToken = default)
         {
-            // Valida/normaliza o CEP antes de qualquer chamada externa.
             if (!CepValidator.IsValid(cep))
                 return ViaCepLookupResult.InvalidCep();
 
@@ -38,7 +32,6 @@ namespace SistemaDeCadastro.Infra.Services
                 var address = await _httpClient.GetFromJsonAsync<ViaCepAddressDTO>(
                     $"ws/{normalized}/json/", cancellationToken);
 
-                // CEP inexistente: a ViaCEP responde { "erro": true }.
                 if (address == null || address.Erro)
                     return ViaCepLookupResult.NotFound();
 
@@ -46,12 +39,10 @@ namespace SistemaDeCadastro.Infra.Services
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                // Timeout da requisição (não foi cancelamento solicitado pelo chamador).
                 return ViaCepLookupResult.Unavailable();
             }
             catch (HttpRequestException)
             {
-                // API indisponível / erro de rede / status de erro.
                 return ViaCepLookupResult.Unavailable();
             }
         }

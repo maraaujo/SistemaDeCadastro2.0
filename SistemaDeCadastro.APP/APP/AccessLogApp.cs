@@ -18,8 +18,6 @@ namespace SistemaDeCadastro.APP.APP
         {
             return await _repo.GetAccessLogsByFilter(filter);
         }
-        // Limite de registros devolvidos por GetAll (os mais recentes). O historico
-        // completo e consultado pelo filtro paginado (GetAccessLogsByFilter).
         private const int MaxRecentLogs = 500;
 
         public async Task<List<AccessLog>> GetAll() => await _repo.GetRecent(MaxRecentLogs);
@@ -48,7 +46,6 @@ namespace SistemaDeCadastro.APP.APP
             }
             return ret;
         }
-        
 
         public async Task<ApiResponse> Update(UpdateAccessLogDTO entity)
         {

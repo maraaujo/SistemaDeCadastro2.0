@@ -15,7 +15,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Forca bruta no login, regra de senha e revalidacao do token a cada requisicao.
     public class LoginSecurityTests
     {
         private const string Email = "user@a.com";
@@ -50,8 +49,6 @@ namespace SistemadeCadastro.Test
             return (ctx, new AuthApp(new LoginAccountRepository(ctx), JwtConfig(), guard, email), email);
         }
 
-        // Fake de e-mail: nao envia nada, apenas guarda o ultimo corpo para os testes
-        // extrairem o codigo de 6 digitos.
         private sealed class CapturingEmailSender : SistemaDeCadastro.Infra.Interface.IEmailSender
         {
             public string? LastBody { get; private set; }
@@ -129,8 +126,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("Usuário inativo.", (await Login(app, Email, Password)).Message);
         }
 
-        // ---------------- esqueci minha senha ----------------
-
         [Fact]
         public async Task ForgotPassword_ThenReset_WithCorrectCode_AllowsLoginWithNewPassword()
         {
@@ -151,7 +146,6 @@ namespace SistemadeCadastro.Test
             });
             Assert.True(reset.Success);
 
-            // Senha antiga nao vale mais; a nova funciona.
             Assert.False((await Login(app, Email, Password)).Success);
             Assert.True((await Login(app, Email, NewPassword)).Success);
         }
@@ -166,7 +160,6 @@ namespace SistemadeCadastro.Test
             var unknown = await app.RequestPasswordReset(new ForgotPasswordRequestDTO { Email = "ninguem@a.com" });
 
             Assert.Equal(known.Message, unknown.Message);
-            // So houve envio para a conta que existe.
             Assert.Equal(1, email.SendCount);
         }
 
@@ -184,7 +177,6 @@ namespace SistemadeCadastro.Test
             });
 
             Assert.False(reset.Success);
-            // A senha original continua valendo.
             Assert.True((await Login(app, Email, Password)).Success);
         }
 
@@ -202,7 +194,6 @@ namespace SistemadeCadastro.Test
                 Email = Email, Code = code, NewPassword = "NovaSenha123"
             })).Success);
 
-            // Mesmo codigo nao pode ser reutilizado.
             Assert.False((await app.ResetPassword(new ResetPasswordRequestDTO
             {
                 Email = Email, Code = code, NewPassword = "OutraSenha123"
@@ -260,8 +251,6 @@ namespace SistemadeCadastro.Test
             public string? Role => "Administrador";
         }
 
-        // ---------------- revalidacao do token ----------------
-
         private static ClaimsPrincipal Token(long userId, string role, long? institutionId) =>
             new(new ClaimsIdentity(new[]
             {
@@ -285,9 +274,7 @@ namespace SistemadeCadastro.Test
             using var _ctx = ctx;
             var account = await ctx.LoginAccounts.SingleAsync();
 
-            // Papel alterado (ex.: promovido ou rebaixado) depois de emitir o token.
             Assert.False(await app.IsSessionValid(Token(10, "Administrador", 1)));
-            // Instituicao diferente da do token.
             Assert.False(await app.IsSessionValid(Token(10, "Colaborador", 2)));
             Assert.False(await app.IsSessionValid(Token(10, "Colaborador", null)));
 

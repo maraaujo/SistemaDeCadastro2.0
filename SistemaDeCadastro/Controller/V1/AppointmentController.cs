@@ -39,7 +39,6 @@ namespace SistemaDeCadastro.Controller.V1
         [HttpPost("CreateAppointment")]
         public async Task<IActionResult> CreateAppointment(CreateAppointmentDTO entity)
         {
-            // TODO: Ajustar IAppointmentApp e AppointmentApp para receber CreateAppointmentDTO
             var ret = await _app.Create(entity);
             return Ok(ret);
         }
@@ -47,7 +46,6 @@ namespace SistemaDeCadastro.Controller.V1
         [HttpPut("Update/{id}")]
         public async Task<IActionResult> UpdateAppointment(UpdateAppointmentDTO entity)
         {
-            // TODO: Ajustar IAppointmentApp e AppointmentApp para receber UpdateAppointmentDTO
             var ret = await _app.Update(entity);
             return Ok(ret);
         }

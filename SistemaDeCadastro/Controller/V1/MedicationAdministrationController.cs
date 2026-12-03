@@ -27,13 +27,6 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(item);
         }
 
-        //[HttpGet("GetAllMedicationAdministrations")]
-        //public async Task<IActionResult> GetAllMedicationAdministrations()
-        //{
-        //    var items = await _app.GetAll();
-        //    return Ok(items);
-        //}
-
         [HttpPost("CreateMedicationAdministration")]
         public async Task<IActionResult> CreateMedicationAdministration(CreateMedicationAdministrationDTO entity)
         {
@@ -44,14 +37,10 @@ namespace SistemaDeCadastro.Controller.V1
         [HttpPut("Update/{id}")]
         public async Task<IActionResult> UpdateMedicationAdministration(UpdateMedicationAdministrationDTO entity)
         {
-            // TODO: Ajustar IMedicationAdministrationApp e MedicationAdministrationApp para receber UpdateMedicationAdministrationDTO
             var ret = await _app.Update(entity);
             return Ok(ret);
         }
 
-        // Recebe so o id da rota (antes esperava o objeto inteiro no corpo de um GET).
-        // Aceita GET, padrao dos outros deletes do backend, e DELETE, que e o que o
-        // medication-administrations-api.js do front envia.
         [HttpGet("DeleteMedicationAdministration/{idMedicationAdministration}")]
         [HttpDelete("DeleteMedicationAdministration/{idMedicationAdministration}")]
         public async Task<IActionResult> DeleteMedicationAdministration(long idMedicationAdministration)
@@ -72,9 +61,6 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(ret);
         }
 
-        // Relatorio de medicamentos do dia: todos os medicamentos programados para a data
-        // informada (ou hoje) com o status (Administrado / Atrasado / Pendente).
-        // Opcionalmente filtra por acolhido (patientId).
         [HttpGet("GetDailyMedicationReport")]
         public async Task<IActionResult> GetDailyMedicationReport(DateTime? date = null, long? patientId = null)
         {

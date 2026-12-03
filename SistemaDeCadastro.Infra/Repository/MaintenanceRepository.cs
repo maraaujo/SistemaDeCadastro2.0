@@ -10,9 +10,6 @@ using System.Threading.Tasks;
 
 namespace SistemaDeCadastro.Infra.Repository
 {
-    // Limpezas em massa do administrador da plataforma. Todas as consultas usam
-    // IgnoreQueryFilters: o alcance e global (todas as instituicoes), por isso o acesso
-    // fica restrito a policy SaasAdmin no controller e a checagem IsPlatformAdmin no App.
     public class MaintenanceRepository : IMaintenanceRepository
     {
         private readonly SistemaDeCadastroContext _context;
@@ -63,9 +60,6 @@ namespace SistemaDeCadastro.Infra.Repository
             {
                 await DeletePatientsAndDependents(removed);
 
-                // So depois dos acolhidos: administracoes, medicamentos programados e vinculos
-                // referenciam funcionarios; funcionarios referenciam departamentos; e os
-                // medicamentos programados referenciam os medicamentos.
                 removed.Employees = await DeleteAll(_context.Employees);
                 removed.Departments = await DeleteAll(_context.Departments);
                 removed.Medicines = await DeleteAll(_context.Medicines);
@@ -77,8 +71,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return removed;
         }
 
-        // Ordem das exclusoes: sempre os filhos antes dos pais, porque todas as chaves
-        // estrangeiras do banco sao Restrict (o banco recusa apagar um pai com filhos).
         private async Task DeletePatientsAndDependents(MaintenanceCountsDTO removed)
         {
             foreach (var table in LegacyPatientTables)
@@ -94,14 +86,8 @@ namespace SistemaDeCadastro.Infra.Repository
             removed.Patients = await DeleteAll(_context.Patients);
         }
 
-        // Tabelas da primeira versao do banco (atendimentos e doencas do acolhido) que nao sao
-        // mais usadas pelo sistema nem mapeadas no contexto, mas que, se ainda existirem,
-        // referenciam acolhidos e agendamentos por chave estrangeira. Com linhas antigas
-        // nelas o banco recusaria apagar os acolhidos, entao sao esvaziadas primeiro.
         private static readonly string[] LegacyPatientTables = { "atendimentos", "acolhido_doenca" };
 
-        // So existe no banco real (MySQL). O nome da tabela vem sempre da lista fixa acima,
-        // nunca de dados do usuario.
         private async Task DeleteLegacyTableIfExists(string table)
         {
             if (!_context.Database.IsRelational())
@@ -117,9 +103,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 await _context.Database.ExecuteSqlRawAsync("DELETE FROM `" + table + "`");
         }
 
-        // Apaga todas as linhas da tabela, de todas as instituicoes, e devolve quantas eram.
-        // No banco real e um unico DELETE (ExecuteDeleteAsync). O provedor em memoria dos
-        // testes nao suporta esse comando, entao la as linhas sao carregadas e removidas.
         private async Task<int> DeleteAll<T>(DbSet<T> set) where T : class
         {
             var query = set.IgnoreQueryFilters();
@@ -133,8 +116,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return rows.Count;
         }
 
-        // ExecuteDelete nao passa pela auditoria automatica do SaveChanges: grava
-        // explicitamente em log_acesso quem fez a limpeza e quanto foi apagado.
         private async Task LogCleanup(long? userId, string? ipAddress, string action, MaintenanceCountsDTO removed)
         {
             if (!userId.HasValue)
@@ -158,11 +139,8 @@ namespace SistemaDeCadastro.Infra.Repository
             await _context.SaveChangesAsync();
         }
 
-        // Tudo ou nada: se qualquer exclusao falhar, as anteriores sao desfeitas.
         private async Task ExecuteInTransaction(Func<Task> action)
         {
-            // O provedor em memoria (testes) nao tem transacao; e se ja houver uma
-            // aberta, as exclusoes simplesmente participam dela.
             if (!_context.Database.IsRelational() || _context.Database.CurrentTransaction != null)
             {
                 await action();

@@ -8,7 +8,6 @@ namespace SistemaDeCadastro.Controller.V1
 {
     [ApiController]
     [Route("api/[controller]")]
-    // Gestao da plataforma: dados de todas as instituicoes, so o admin da plataforma.
     [Authorize(Policy = "SaasAdmin")]
     public class UserPermissionController : ControllerBase
     {

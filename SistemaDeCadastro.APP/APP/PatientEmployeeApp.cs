@@ -20,8 +20,6 @@ namespace SistemaDeCadastro.APP.APP
             _employeeRepository = employeeRepository;
         }
 
-        // Acolhido e funcionario vem do cliente: os dois precisam ser da instituicao
-        // do usuario (os repositorios ja aplicam o filtro de instituicao).
         private async Task<string?> ValidateReferences(long patientId, long employeeId)
         {
             if (!await _patientRepository.Any(p => p.Id == patientId))

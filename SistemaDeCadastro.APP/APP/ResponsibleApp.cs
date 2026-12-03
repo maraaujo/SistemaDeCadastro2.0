@@ -34,7 +34,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // O acolhido vem do cliente: precisa ser da instituicao do usuario.
                 if (!await _patientRepository.Any(p => p.Id == entity.PatientId))
                 {
                     ret.Success = false;
@@ -46,7 +45,6 @@ namespace SistemaDeCadastro.APP.APP
                 {
                     Name = entity.Name,
                     Relationship = entity.Relationship,
-                    // Armazena apenas os números; a máscara fica para o frontend.
                     Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone),
                     Address = entity.Address,
                     PatientId = entity.PatientId
@@ -87,7 +85,6 @@ namespace SistemaDeCadastro.APP.APP
 
                 existingResponsible.Name = entity.Name;
                 existingResponsible.Relationship = entity.Relationship;
-                // Armazena apenas os números; a máscara fica para o frontend.
                 existingResponsible.Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone);
                 existingResponsible.Address = entity.Address;
                 existingResponsible.PatientId = entity.PatientId;

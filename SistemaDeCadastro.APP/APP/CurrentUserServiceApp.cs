@@ -11,7 +11,6 @@ namespace SistemaDeCadastro.APP.APP
 {
     public class CurrentUserServiceApp : ICurrentUserService
     {
-        //objeto que tem os dados da requisição que chega no backend
         private readonly IHttpContextAccessor _httpContextAccessor;
 
         public CurrentUserServiceApp(IHttpContextAccessor httpContextAccessor)
@@ -23,10 +22,8 @@ namespace SistemaDeCadastro.APP.APP
         {
             get
             {
-                //ess
                 var value = _httpContextAccessor.HttpContext?.User?
                     .FindFirst("UserId")?.Value;
-                //o out é um modificador de parametro usado para passar uma variavel por referencia
                 if (long.TryParse(value, out var userId))
                     return UserId;
                 return null;
@@ -34,7 +31,6 @@ namespace SistemaDeCadastro.APP.APP
         }
         public long? InstitutionId
         {
-
             get
             {
                 var value = _httpContextAccessor.HttpContext?.User ?

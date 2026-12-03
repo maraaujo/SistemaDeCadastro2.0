@@ -2,9 +2,6 @@ using System;
 
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    // Medicamento programado (prescricao) de um acolhido, com o id da propria
-    // prescricao. A tela de edicao do acolhido precisa desse id para atualizar o
-    // registro existente em vez de criar outro.
     public class PatientScheduledMedicineDTO
     {
         public long Id { get; set; }

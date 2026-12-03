@@ -23,7 +23,6 @@ namespace SistemaDeCadastro.APP.APP
         {
             var ret = new ApiResponse();
             try {
-            // O agendamento vem do cliente: precisa ser da instituicao do usuario.
             if (!await _appointmentRepository.Any(a => a.Id == entity.AppointmentId))
             {
                 ret.Success = false;
@@ -61,7 +60,6 @@ namespace SistemaDeCadastro.APP.APP
                 var existingPayment = (await _repo.FindBy(p => p.Id == entity.Id)).FirstOrDefault();
                 if (existingPayment != null)
                 {
-                    // O agendamento vem do cliente: precisa ser da instituicao do usuario.
                     if (entity.AppointmentId != existingPayment.AppointmentId &&
                         !await _appointmentRepository.Any(a => a.Id == entity.AppointmentId))
                     {

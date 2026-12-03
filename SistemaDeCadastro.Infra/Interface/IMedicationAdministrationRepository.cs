@@ -13,8 +13,6 @@ namespace SistemaDeCadastro.Infra.Interface
         Task<List<MedicineReminderDTO>> GetMedicineReminders();
         Task<List<DailyMedicationReportItemDTO>> GetDailyMedicationReport(DateTime? referenceDate, long? patientId);
 
-        // Remove TODAS as administracoes de TODAS as instituicoes (ignora o filtro de
-        // tenant). Uso exclusivo do administrador da plataforma.
         Task<int> DeleteAllGlobal();
     }
 }

@@ -19,12 +19,9 @@ namespace SistemaDeCadastro.APP.APP
             _currentUserService = currentUserService;
         }
 
-        // O departamento vem do cliente: precisa ser da instituicao do usuario
-        // (o repositorio de departamentos ja aplica o filtro de instituicao).
         private async Task<bool> DepartmentIsVisible(long? departmentId) =>
             !departmentId.HasValue || await _departmentRepository.Any(d => d.Id == departmentId.Value);
 
-        // Ativar/inativar e excluir funcionario e tarefa de administrador (da instituicao ou da plataforma).
         private bool IsAdmin =>
             string.Equals(_currentUserService.Role, "Administrador", StringComparison.OrdinalIgnoreCase);
 
@@ -75,7 +72,6 @@ namespace SistemaDeCadastro.APP.APP
                 var employee = new Employee
                 {
                     Name = entity.Name,
-                    // Armazena apenas os números; a máscara fica para o frontend.
                     Cpf = string.IsNullOrWhiteSpace(entity.Cpf) ? entity.Cpf : CpfValidator.Normalize(entity.Cpf),
                     Position = entity.Position,
                     Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone),
@@ -130,7 +126,6 @@ namespace SistemaDeCadastro.APP.APP
                 }
 
                 existingEmployee.Name = entity.Name;
-                // Armazena apenas os números; a máscara fica para o frontend.
                 existingEmployee.Cpf = string.IsNullOrWhiteSpace(entity.Cpf) ? entity.Cpf : CpfValidator.Normalize(entity.Cpf);
                 existingEmployee.Position = entity.Position;
                 existingEmployee.Phone = string.IsNullOrWhiteSpace(entity.Phone) ? entity.Phone : PhoneValidator.Normalize(entity.Phone);
@@ -179,8 +174,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Vinculos, prescricoes e administracoes guardam o funcionario (FK Restrict): sem
-                // esta checagem o MySQL bloqueia e a tela so mostraria um erro generico.
                 if (await _employeeRepository.HasDependencies(id))
                 {
                     ret.Success = false;

@@ -3,17 +3,10 @@ using Microsoft.Extensions.Logging;
 
 namespace SistemaDeCadastro.Domain.Models.Stage
 {
-    // Erros inesperados nao devem chegar ao cliente: a mensagem da excecao pode trazer
-    // nomes de tabela, colunas e constraints do banco. O detalhe vai para o log do
-    // servidor (coletado pelo Cloud Run) com um codigo; o cliente recebe uma mensagem
-    // generica com o mesmo codigo, para o suporte achar o erro no log.
     public static class ApiErrors
     {
         public const string GenericMessage = "Não foi possível concluir a operação. Tente novamente mais tarde.";
 
-        // Logger da aplicacao, configurado uma vez na inicializacao (Program.cs). Com
-        // ele o erro sai como log estruturado, com nivel "Error" e a excecao completa.
-        // Sem ele (ex.: testes) o erro continua indo para o stderr.
         public static ILogger? Logger { get; set; }
 
         public static string From(Exception ex)

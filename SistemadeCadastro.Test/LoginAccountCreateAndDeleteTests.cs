@@ -11,8 +11,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Cadastro de conta (Nome gravado, Id = UserId, sem erro na resposta) e exclusao de
-    // administracao de medicamento (antes entrava em recursao e derrubava a API).
     public class LoginAccountCreateAndDeleteTests
     {
         private const long Inst = 1;
@@ -43,7 +41,6 @@ namespace SistemadeCadastro.Test
 
         private static string NewDb() => "account_" + Guid.NewGuid();
 
-        // Conta do admin que faz os cadastros (id 1), gravada sem auditoria.
         private static async Task SeedPlatformAdmin(string db)
         {
             using var ctx = CreateContext(db, new FakeUser(null, null, "Administrador"));

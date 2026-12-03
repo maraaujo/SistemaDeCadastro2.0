@@ -43,7 +43,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // O acolhido vem do cliente: precisa ser da instituicao do usuario.
                 if (!await _patientRepo.Any(p => p.Id == entity.PatientId))
                 {
                     ret.ErrorMessage = "Acolhido não encontrado para a instituição do usuário logado.";
@@ -75,8 +74,6 @@ namespace SistemaDeCadastro.APP.APP
             var ret = new ApiResponse();
             try
             {
-                // Carrega o registro existente pelo filtro de instituicao em vez de
-                // gravar a entidade recebida direto (que sobrescreveria qualquer id).
                 var existing = (await _repo.FindBy(p => p.Id == entity.Id)).FirstOrDefault();
                 if (existing == null)
                 {
@@ -117,8 +114,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Remove os dependentes antes, senão as FKs bloqueiam a exclusão:
-                // condição clínica <- medicamentos <- administrações de medicamento.
                 var medicines = await _medicineRepo.FindBy(m => m.PatientClinicalConditionId == id);
                 if (medicines.Any())
                 {

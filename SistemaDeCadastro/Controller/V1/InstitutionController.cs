@@ -19,8 +19,6 @@ namespace SistemaDeCadastro.Controller.V1
             _authorizationService = authorizationService;
         }
 
-        // Usuario de instituicao le apenas a propria instituicao (ex.: tela de perfil);
-        // o admin da plataforma (policy SaasAdmin) le qualquer uma.
         [HttpGet("GetInstitutionById/{id}")]
         public async Task<IActionResult> GetInstitutionById(long id)
         {

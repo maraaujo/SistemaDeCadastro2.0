@@ -4,9 +4,6 @@ using SistemaDeCadastro.APP.Interface;
 
 namespace SistemaDeCadastro.Controller.V1
 {
-    // Manutencao de dados do SaaS: limpezas globais (todas as instituicoes).
-    // Acesso restrito ao administrador da plataforma pela policy "SaasAdmin"
-    // (usuario autenticado, com papel administrativo e sem vinculo a uma instituicao).
     [ApiController]
     [Route("api/[controller]")]
     [Authorize(Policy = "SaasAdmin")]

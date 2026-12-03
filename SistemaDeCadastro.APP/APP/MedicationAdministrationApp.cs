@@ -28,13 +28,9 @@ namespace SistemaDeCadastro.APP.APP
 
         private const string InactiveEmployeeMessage = "Funcionário inativo não pode registrar novas administrações de medicamento.";
 
-        // Funcionario inativo (saiu da instituicao) continua no historico, mas nao entra em registros novos.
         private async Task<bool> EmployeeIsInactive(long? employeeId) =>
             employeeId.HasValue && await _employeeRepository.Any(e => e.Id == employeeId.Value && !e.Active);
 
-        // Os ids vem do cliente: confere que acolhido, medicamento programado e
-        // funcionario sao da instituicao do usuario (os repositorios ja aplicam o
-        // filtro de instituicao). Retorna a mensagem de erro ou null se estiver ok.
         private async Task<string?> ValidateReferences(long medicinePatientClinicalConditionId, long patientId, long? employeeId)
         {
             if (!await _patientRepository.Any(p => p.Id == patientId))
@@ -82,14 +78,8 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Usa o horario de parede de Sao Paulo, independente do fuso do servidor
-                // (ex.: UTC no Cloud Run), para que os registros batam com o horario local.
                 var now = SistemaDeCadastro.Domain.Utils.DateTimeUtils.NowSaoPaulo();
 
-                // Horario previsto da dose. Deve vir do NextDoseDateTime do lembrete; se nao
-                // vier (0001-01-01 ou 00:00), deriva do horario planejado do medicamento
-                // programado (hoje + horario_administracao) para a tela de historico nao
-                // ficar sem o "horario previsto".
                 var scheduled = medicationAdministration.ScheduledDateTime;
                 if (scheduled == default || scheduled.TimeOfDay == TimeSpan.Zero)
                 {
@@ -107,8 +97,6 @@ namespace SistemaDeCadastro.APP.APP
                     }
                 }
 
-                // Impede cadastrar a mesma ministracao (mesmo medicamento programado + mesmo
-                // acolhido) no mesmo horario previsto (compara dentro do mesmo minuto).
                 var minutoInicio = new DateTime(scheduled.Year, scheduled.Month, scheduled.Day,
                     scheduled.Hour, scheduled.Minute, 0);
                 var minutoFim = minutoInicio.AddMinutes(1);
@@ -128,8 +116,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Status escolhido pelo usuario (Administrado, Não administrado, Atrasado,
-                // Cancelado); se nao vier nenhum, assume "Administrado".
                 var status = string.IsNullOrWhiteSpace(medicationAdministration.Status)
                     ? "Administrado"
                     : medicationAdministration.Status.Trim();
@@ -145,13 +131,8 @@ namespace SistemaDeCadastro.APP.APP
                     EmployeeId =
                         medicationAdministration.EmployeeId,
 
-                    // Horário previsto da dose.
                     ScheduledDateTime = scheduled,
 
-                    // Horário em que realmente foi administrado (valor enviado pelo usuário
-                    // ou, se não vier, o momento atual). Dose "Não administrada" ou
-                    // "Cancelada" não tem horário de administração: se tivesse, contaria
-                    // como dose dada nos lembretes, no relatório do dia e na adesão.
                     AdministeredDateTime =
                         SistemaDeCadastro.Domain.Utils.MedicationStatus.IsNotAdministered(status)
                             ? null
@@ -172,7 +153,6 @@ namespace SistemaDeCadastro.APP.APP
             }
             catch (Exception ex)
             {
-                // Registra o erro no log (com codigo) em vez de descarta-lo.
                 ret.Success = false;
                 ret.ErrorMessage = ApiErrors.From(ex);
                 ret.Message = ret.ErrorMessage;
@@ -181,7 +161,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
         public async Task<ApiResponse> Update(UpdateMedicationAdministrationDTO medicationAdministration){
-
             ApiResponse ret = new();
             try
             {
@@ -198,7 +177,6 @@ namespace SistemaDeCadastro.APP.APP
                     medicationAdministration.MedicinePatientClinicalConditionId,
                     medicationAdministration.PatientId,
                     medicationAdministration.EmployeeId);
-                // Na edicao so barra se trocar para um funcionario inativo; registros antigos dele seguem editaveis.
                 if (referenceError == null
                     && medicationAdministration.EmployeeId != medicationAdministration1.EmployeeId
                     && await EmployeeIsInactive(medicationAdministration.EmployeeId))
@@ -215,7 +193,6 @@ namespace SistemaDeCadastro.APP.APP
                 medicationAdministration1.PatientId = medicationAdministration.PatientId;
                 medicationAdministration1.EmployeeId = medicationAdministration.EmployeeId;
                 medicationAdministration1.ScheduledDateTime = medicationAdministration.ScheduledDateTime;
-                // Mesma regra do cadastro: dose nao administrada/cancelada fica sem horario.
                 medicationAdministration1.AdministeredDateTime =
                     SistemaDeCadastro.Domain.Utils.MedicationStatus.IsNotAdministered(medicationAdministration.Status)
                         ? null
@@ -240,8 +217,6 @@ namespace SistemaDeCadastro.APP.APP
             ApiResponse ret = new();
             try
             {
-                // O filtro de instituicao do contexto garante que so acha registro da
-                // instituicao do usuario logado.
                 MedicationAdministration? idToDelete = (await this._medicationAdministrationRepository.GetById(id)).FirstOrDefault();
                 if (idToDelete == null)
                 {

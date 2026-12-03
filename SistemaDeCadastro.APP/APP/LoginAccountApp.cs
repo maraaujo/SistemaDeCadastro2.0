@@ -6,12 +6,6 @@ using SistemaDeCadastro.Infra.Interface;
 
 namespace SistemaDeCadastro.APP.APP
 {
-    // Contas de acesso nao usam HasQueryFilter: Appointment, Payment, UserPermission e
-    // AccessLog tem navegacao obrigatoria para LoginAccount e um filtro global faria
-    // esses registros sumirem dos Includes. O isolamento entre instituicoes e feito aqui:
-    // - admin da plataforma (papel Administrador sem instituicao): ve e gerencia todas;
-    // - administrador de instituicao: ve e gerencia so as contas da propria instituicao;
-    // - demais usuarios: so leem/editam a propria conta, sem alterar papel ou status.
     public class LoginAccountApp : ILoginAccountApp
     {
         public const string AdminRole = "Administrador";
@@ -35,7 +29,6 @@ namespace SistemaDeCadastro.APP.APP
         private bool IsOwnAccount(LoginAccount account) =>
             _currentUser.UserId.HasValue && account.UserId == _currentUser.UserId.Value;
 
-        // Pode administrar a conta (alterar papel/status, apagar).
         private bool CanManage(LoginAccount account) =>
             IsPlatformAdmin ||
             (IsInstitutionAdmin && account.InstitutionId == _currentUser.InstitutionId);
@@ -75,7 +68,6 @@ namespace SistemaDeCadastro.APP.APP
             return account == null || !CanView(account) ? null : ToDTO(account);
         }
 
-        // Projeção segura: nunca expor PasswordHash em resposta de API.
         private static LoginAccountDTO ToDTO(LoginAccount account) => new()
         {
             Id = account.Id,
@@ -115,8 +107,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // A coluna contas_login.nome e obrigatoria: sem esta checagem o banco
-                // devolvia um erro tecnico de NOT NULL em vez de uma mensagem clara.
                 if (string.IsNullOrWhiteSpace(entity.Nome))
                 {
                     ret.Success = false;
@@ -124,9 +114,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Administrador de instituicao so cria conta na propria instituicao (nunca
-                // sem instituicao, o que viraria admin da plataforma). O admin da plataforma
-                // escolhe a instituicao; 0/nulo ("Administração geral") = sem instituicao.
                 long? institutionId = IsPlatformAdmin
                     ? (entity.InstitutionId is > 0 ? entity.InstitutionId : null)
                     : _currentUser.InstitutionId;
@@ -142,9 +129,6 @@ namespace SistemaDeCadastro.APP.APP
 
                 var hashed = BCrypt.Net.BCrypt.HashPassword(entity.Password);
 
-                // Id e UserId com o mesmo valor ja no insert. Antes a conta era gravada
-                // com UserId = 0 e depois copiava Id -> UserId, o que o EF recusa (UserId e
-                // chave alternativa): a tela recebia erro e a conta ficava com UserId 0.
                 var newId = await _repo.GetNextAccountId();
 
                 var loginAccount = new LoginAccount
@@ -188,8 +172,6 @@ namespace SistemaDeCadastro.APP.APP
             var ret = new ApiResponse();
             try
             {
-
-
                 var existing = (await _repo.FindBy(l => l.Id == entity.Id)).FirstOrDefault();
                 if (existing == null || !CanView(existing))
                 {
@@ -198,11 +180,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-
-
-                // So altera o que foi enviado: campo ausente (nulo/vazio) mantem o valor
-                // atual. Antes, um envio sem nome gravava nome nulo, um envio sem
-                // "active" reativava a conta e o ultimo login era apagado.
                 if (!string.IsNullOrWhiteSpace(entity.Email) &&
                     !string.Equals(entity.Email.Trim(), existing.Email, StringComparison.OrdinalIgnoreCase))
                 {
@@ -219,10 +196,6 @@ namespace SistemaDeCadastro.APP.APP
                 if (!string.IsNullOrWhiteSpace(entity.Name))
                     existing.Name = entity.Name.Trim();
 
-                // O ultimo login e gravado pelo proprio login; nao vem do cliente.
-
-                // Papel, status e senha so podem ser alterados por quem administra a
-                // conta; o proprio usuario (tela de perfil) mantem os valores atuais.
                 if (CanManage(existing))
                 {
                     if (!string.IsNullOrWhiteSpace(entity.UserType))
@@ -231,7 +204,6 @@ namespace SistemaDeCadastro.APP.APP
                     if (entity.Active.HasValue)
                         existing.Active = entity.Active.Value;
 
-                    // "Nova senha" da tela de contas: so troca se foi preenchida.
                     if (!string.IsNullOrWhiteSpace(entity.Password))
                     {
                         if (!PasswordValidator.IsValid(entity.Password))
@@ -243,7 +215,6 @@ namespace SistemaDeCadastro.APP.APP
                         existing.PasswordHash = BCrypt.Net.BCrypt.HashPassword(entity.Password);
                     }
                 }
-
 
                 await _repo.Update(existing);
 
@@ -272,7 +243,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Conta usada tem historico de auditoria (FK Restrict): o caminho e inativar, que bloqueia o login.
                 if (await _repo.HasDependencies(existing.UserId))
                 {
                     ret.Success = false;

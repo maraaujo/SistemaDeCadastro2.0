@@ -57,9 +57,6 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(ret);
         }
 
-        // Limpeza global: apaga TODOS os medicamentos programados e as administracoes
-        // vinculadas, de TODAS as instituicoes. Restrito ao administrador da plataforma
-        // (policy SaasAdmin); o App reforca a mesma checagem.
         [Authorize(Policy = "SaasAdmin")]
         [HttpDelete("DeleteAll")]
         public async Task<IActionResult> DeleteAll()
@@ -75,7 +72,6 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(ret);
         }
 
-        
         [HttpPost("GetMedicinePatientClinicalConditionByFilter")]
         public async Task<IActionResult> GetMedicinePatientClinicalConditionByFilter(MedicinePatientClinicalConditionFilterDTO filter)
         {

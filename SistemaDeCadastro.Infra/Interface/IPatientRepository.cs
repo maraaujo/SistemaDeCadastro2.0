@@ -21,14 +21,10 @@ namespace SistemaDeCadastro.Infra.Interface
         Task<DetailsPatientDTO?> DetailsPatient(long id);
         Task<Patient?> GetByIdWithRelations(long id);
 
-        // Executa as gravacoes de "action" numa unica transacao: ou tudo e salvo, ou nada.
         Task ExecuteInTransaction(Func<Task> action);
 
-        // Exclui o acolhido e todos os registros que dependem dele, de forma atomica.
         Task DeletePatientWithDependencies(Patient patient);
 
-        // Remove responsaveis, condicoes clinicas e medicamentos programados tirados na edicao
-        // do acolhido, junto com as administracoes desses medicamentos.
         Task RemovePatientItems(
             IEnumerable<Responsible> responsibles,
             IEnumerable<PatientClinicalCondition> conditions,

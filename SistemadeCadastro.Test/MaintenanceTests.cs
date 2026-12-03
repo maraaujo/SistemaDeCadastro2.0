@@ -10,8 +10,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Limpezas globais do administrador da plataforma: apagar todos os acolhidos e
-    // zerar os dados do sistema. Confere o que e apagado, o que e mantido e quem pode executar.
     public class MaintenanceTests
     {
         private class FakeUser : SistemaDeCadastro.APP.Interface.ICurrentUserServiceContext
@@ -32,7 +30,6 @@ namespace SistemadeCadastro.Test
         private static readonly FakeUser PlatformAdmin = new(null, AdminUserId, "Administrador");
         private static readonly FakeUser InstitutionAdmin = new(1, 901, "Administrador");
 
-        // Contexto de preparacao/conferencia: enxerga tudo e nao grava auditoria (sem usuario).
         private static SistemaDeCadastroContext Unfiltered(string db) =>
             NewContext(db, new FakeUser(null, null, "Administrador"));
 
@@ -44,9 +41,6 @@ namespace SistemadeCadastro.Test
         private static MaintenanceApp NewApp(SistemaDeCadastroContext ctx, FakeUser user) =>
             new(new MaintenanceRepository(ctx), user);
 
-        // Duas instituicoes, cada uma com departamento, funcionario, medicamento e um acolhido
-        // com responsavel, condicao clinica, medicamento programado, administracao, vinculo,
-        // agendamento e pagamento. Mais uma conta de acesso e uma condicao clinica de apoio.
         private static async Task Seed(string db)
         {
             using var ctx = Unfiltered(db);
@@ -179,7 +173,6 @@ namespace SistemadeCadastro.Test
             Assert.Empty(await check.Payments.ToListAsync());
             Assert.Empty(await check.PatientEmployees.ToListAsync());
 
-            // Funcionarios, departamentos, medicamentos e cadastros de apoio continuam.
             Assert.Equal(2, await check.Employees.CountAsync());
             Assert.Equal(2, await check.Departments.CountAsync());
             Assert.Equal(2, await check.Medicines.CountAsync());
@@ -210,7 +203,6 @@ namespace SistemadeCadastro.Test
             Assert.Empty(await check.Departments.ToListAsync());
             Assert.Empty(await check.Medicines.ToListAsync());
 
-            // O que permite continuar usando o sistema e mantido.
             Assert.Equal(1, await check.LoginAccounts.CountAsync());
             Assert.Equal(1, await check.ClinicalConditions.CountAsync());
         }

@@ -11,7 +11,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Garante que um usuario da instituicao A nao le, edita nem apaga dados da instituicao B.
     public class InstitutionIsolationTests
     {
         private const long InstA = 1;
@@ -39,7 +38,6 @@ namespace SistemadeCadastro.Test
             return new SistemaDeCadastroContext(options, user);
         }
 
-        // Admin da plataforma sem usuario logado: enxerga tudo e nao grava auditoria.
         private static SistemaDeCadastroContext Unfiltered(string dbName) =>
             CreateContext(dbName, new FakeUser(null, null, "Administrador"));
 
@@ -120,10 +118,6 @@ namespace SistemadeCadastro.Test
             return s;
         }
 
-        // ------------------------------------------------------------------
-        // Item 4: entidades filhas filtradas pela instituicao do acolhido/agendamento
-        // ------------------------------------------------------------------
-
         [Fact]
         public async Task ChildEntities_FromOtherInstitution_AreNotVisible()
         {
@@ -141,7 +135,6 @@ namespace SistemadeCadastro.Test
             Assert.Empty(await new PatientEmployeeRepository(ctx).FindBy(x => x.Id == s.PatientEmployeeB.Id));
             Assert.Empty(await new PaymentRepository(ctx).GetAll());
 
-            // A propria instituicao B continua enxergando os seus registros.
             using var ctxB = CreateContext(db, new FakeUser(InstB));
             Assert.NotEmpty(await new PatientClinicalConditionRepository(ctxB).FindBy(x => x.Id == s.ConditionB.Id));
             Assert.NotEmpty(await new MedicinePatientClinicalConditionRepository(ctxB).FindBy(x => x.Id == s.MedicineB.Id));
@@ -168,7 +161,6 @@ namespace SistemadeCadastro.Test
 
                 await app.Delete(s.ResponsibleB.Id);
 
-                // Item 5: nao cria responsavel apontando para acolhido de outra instituicao.
                 var create = await app.Create(new CreateResponsibleDTO
                 {
                     PatientId = s.PatientB.Id, Name = "Intruso", Phone = "", Relationship = "", Address = ""
@@ -242,10 +234,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("F", (await check.PatientEmployees.SingleAsync()).ResponsibilityFunction);
         }
 
-        // ------------------------------------------------------------------
-        // Item 2: DeletePatient nao apaga dependentes de acolhido de outra instituicao
-        // ------------------------------------------------------------------
-
         [Fact]
         public async Task DeletePatient_OfOtherInstitution_DeletesNothing()
         {
@@ -277,10 +265,6 @@ namespace SistemadeCadastro.Test
             Assert.True(await check.Appointments.AnyAsync(a => a.PatientId == s.PatientB.Id));
             Assert.True(await check.Payments.AnyAsync(p => p.Id == s.PaymentB.Id));
         }
-
-        // ------------------------------------------------------------------
-        // Token sem instituicao: so o admin da plataforma ve tudo (fail-closed)
-        // ------------------------------------------------------------------
 
         [Fact]
         public async Task TokenWithoutInstitution_NotPlatformAdmin_SeesNothingAndCannotCreate()
@@ -331,10 +315,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal(2, (await new ResponsibleRepository(ctx).GetAll()).Count);
             Assert.Single(await new PaymentRepository(ctx).GetAll());
         }
-
-        // ------------------------------------------------------------------
-        // Item 1: contas de acesso
-        // ------------------------------------------------------------------
 
         private class Accounts
         {
@@ -416,7 +396,6 @@ namespace SistemadeCadastro.Test
             var db = NewDb();
             var a = await SeedAccounts(db);
 
-            // Um contexto por chamada.
             using (var ctx = CreateContext(db, As(a.AdminA)))
             {
                 var ret = await AccountApp(ctx, As(a.AdminA)).Create(new CreateLoginAccountDTO
@@ -455,12 +434,10 @@ namespace SistemadeCadastro.Test
                 });
                 Assert.False(create.Success);
 
-                // So enxerga a propria conta.
                 Assert.Equal(new[] { a.UserA.Id }, (await app.GetAll()).Select(x => x.Id).ToArray());
                 Assert.Null(await app.GetById(a.AdminA.Id));
                 Assert.False((await app.Delete(a.AdminA.Id)).Success);
 
-                // Edita o proprio perfil, mas nao promove o proprio papel.
                 var update = await app.Update(new UpdateLoginAccountDTO
                 {
                     Id = a.UserA.Id, Name = "Novo nome", Email = "user@a.com", UserType = "Administrador", Active = true
@@ -494,7 +471,6 @@ namespace SistemadeCadastro.Test
             var db = NewDb();
             var a = await SeedAccounts(db);
 
-            // Token sem instituicao mas com papel comum nao ganha visao global.
             var orphan = new FakeUser(null, 999, "Colaborador");
             using var ctx = CreateContext(db, orphan);
             var app = AccountApp(ctx, orphan);

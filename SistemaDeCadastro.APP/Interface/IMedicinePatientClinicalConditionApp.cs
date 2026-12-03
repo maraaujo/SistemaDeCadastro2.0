@@ -14,8 +14,6 @@ namespace SistemaDeCadastro.APP.Interface
         Task<ApiResponse> Update(UpdateMedicinePatientClinicalConditionDTO entity);
         Task<ApiResponse> Delete(long id);
 
-        // Exclusao em massa (global) dos medicamentos programados e das administracoes
-        // ligadas a eles. Exclusiva do administrador da plataforma.
         Task<ApiResponse> DeleteAllScheduledMedicinesGlobal();
 
         Task<List<MedicinePatientClinicalCondition>> GetByPatientClinicalConditionId(long patientClinicalConditionId);

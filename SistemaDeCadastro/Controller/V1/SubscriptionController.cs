@@ -62,7 +62,6 @@ namespace SistemaDeCadastro.Controller.V1
         [HttpGet("GetActiveSubscriptionByInstitution/{institutionId}")]
         public async Task<IActionResult> GetActiveByInstitutionId(long institutionId)
         {
-            // Instituicao consulta apenas a propria assinatura.
             if (!await InstitutionController.CanAccessInstitution(User, institutionId, _authorizationService))
                 return Forbid();
 

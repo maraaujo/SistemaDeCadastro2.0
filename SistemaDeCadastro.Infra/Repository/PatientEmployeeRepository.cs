@@ -43,7 +43,6 @@ namespace SistemaDeCadastro.Infra.Repository
                             PatientName = p.Name,
                             EmployeeId = pe.EmployeeId,
                             EmployeeName = e.Name,
-                            // Funcao gravada no vinculo; sem ela, mostra o cargo do funcionario.
                             ResponsibilityFunction = string.IsNullOrEmpty(pe.ResponsibilityFunction)
                                 ? e.Position
                                 : pe.ResponsibilityFunction,

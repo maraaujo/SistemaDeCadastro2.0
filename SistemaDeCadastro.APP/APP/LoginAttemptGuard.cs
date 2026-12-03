@@ -3,10 +3,6 @@ using SistemaDeCadastro.APP.Interface;
 
 namespace SistemaDeCadastro.APP.APP
 {
-    // Bloqueia o e-mail por 15 minutos apos 5 senhas erradas seguidas. As falhas
-    // contam mesmo para e-mail inexistente, para o bloqueio nao revelar quais
-    // contas existem. O estado fica em memoria: cada instancia da API (Cloud Run)
-    // tem o seu e ele zera quando a instancia reinicia.
     public class LoginAttemptGuard : ILoginAttemptGuard
     {
         public const int MaxFailedAttempts = 5;
@@ -52,7 +48,6 @@ namespace SistemaDeCadastro.APP.APP
                 }
             }
 
-            // As falhas "esquecem" 15 minutos depois da ultima tentativa errada.
             _cache.Set(key, attempts, LockoutDuration);
         }
 

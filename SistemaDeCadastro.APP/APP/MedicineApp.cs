@@ -102,8 +102,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Medicamento usado em prescricao de acolhido (FK Restrict): o MySQL bloquearia a
-                // exclusao com um erro generico, entao avisa com uma mensagem clara.
                 if (await this._medicineRepository.IsInUse(idToDelete.Id))
                 {
                     ret.Success = false;

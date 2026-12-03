@@ -6,10 +6,6 @@ using SistemaDeCadastro.Domain.Utils;
 
 namespace SistemaDeCadastro.Domain.SistemaCadastroContext;
 
-// Auditoria automatica: toda criacao, alteracao ou exclusao salva por um usuario
-// logado gera um registro em log_acesso com quem fez, o que fez, quando, de qual
-// IP e quais campos mudaram (valor antigo -> novo). Fica centralizado aqui para
-// valer para todas as telas, sem cada App precisar lembrar de gravar log.
 public partial class SistemaDeCadastroContext
 {
     private static readonly Dictionary<string, string> AuditEntityNames = new()
@@ -36,7 +32,6 @@ public partial class SistemaDeCadastroContext
         [nameof(SubscriptionPayment)] = "Pagamento de assinatura",
     };
 
-    // Campos cujo VALOR nunca vai para o log (so registra que foram alterados).
     private static readonly string[] AuditSensitiveFragments = { "password", "senha", "hash", "token", "secret" };
 
     private static readonly CultureInfo AuditCulture = CultureInfo.GetCultureInfo("pt-BR");
@@ -93,13 +88,8 @@ public partial class SistemaDeCadastroContext
         return result;
     }
 
-    // Antes de salvar: guarda o que mudou (depois do save os valores originais
-    // se perdem e as entidades excluidas saem do ChangeTracker).
     private List<PendingAudit> CollectPendingAudits(bool acceptAllChangesOnSuccess)
     {
-        // Sem usuario logado (ex.: o proprio login) nao ha quem registrar. Com
-        // acceptAllChangesOnSuccess=false o segundo SaveChanges regravaria as
-        // alteracoes, entao a auditoria e ignorada nesse caso (nao usado no sistema).
         if (_currentUserService?.UserId == null || !acceptAllChangesOnSuccess)
             return new List<PendingAudit>();
 
@@ -128,7 +118,6 @@ public partial class SistemaDeCadastroContext
         return pending;
     }
 
-    // Depois de salvar: monta os registros (o Id de quem foi criado ja existe).
     private List<AccessLog> AddAuditLogs(List<PendingAudit> pending)
     {
         var userId = _currentUserService!.UserId!.Value;
@@ -160,9 +149,6 @@ public partial class SistemaDeCadastroContext
         return logs;
     }
 
-    // Se gravar o log falhar, a alteracao do usuario (ja salva) nao pode ser
-    // desfeita nem gerar erro na tela: descarta os logs para nao ficarem presos
-    // no ChangeTracker e serem reenviados no proximo SaveChanges.
     private void DiscardAuditLogs(IEnumerable<AccessLog> logs, Exception ex)
     {
         foreach (var log in logs)
@@ -189,7 +175,6 @@ public partial class SistemaDeCadastroContext
         return parts.Count == 0 ? "Nenhum valor alterado." : string.Join("; ", parts);
     }
 
-    // Identificacao legivel de um registro criado/excluido (ex.: "Name: Felipe").
     private static string DescribeIdentity(EntityEntry entry)
     {
         var nameProp = entry.Properties.FirstOrDefault(p =>

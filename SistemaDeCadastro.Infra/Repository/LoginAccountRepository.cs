@@ -31,9 +31,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .FirstOrDefaultAsync(x => x.Email == email);
         }
 
-        // Proximo id livre para uma conta nova. Id e UserId sao gravados com o mesmo
-        // valor ja no insert: o UserId e chave alternativa (log_acesso, agendamentos e
-        // pagamentos apontam para ele) e o EF nao deixa altera-lo depois de gravado.
         public async Task<long> GetNextAccountId()
         {
             var maxId = await _context.LoginAccounts.MaxAsync(l => (long?)l.Id) ?? 0;
@@ -42,8 +39,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return System.Math.Max(maxId, maxUserId) + 1;
         }
 
-        // Logs, agendamentos, pagamentos e permissoes apontam para a conta com FK Restrict:
-        // com historico o MySQL bloqueia a exclusao. Ignora o filtro por instituicao para contar tudo.
         public async Task<bool> HasDependencies(long userId) =>
             await _context.AccessLogs.IgnoreQueryFilters().AnyAsync(a => a.UserId == userId)
             || await _context.Appointments.IgnoreQueryFilters().AnyAsync(a => a.UserId == userId)

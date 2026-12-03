@@ -14,7 +14,6 @@ public class MedicinePatientIllness
     public string Dosage { get; set; } = string.Empty;
     public int Time { get; set; }
 
-    // Navigation properties
     public Patient? Patient { get; set; }
     public List<MedicinePatientIllnessHistoric> MedicineHistoric { get; set; } = new();
 }

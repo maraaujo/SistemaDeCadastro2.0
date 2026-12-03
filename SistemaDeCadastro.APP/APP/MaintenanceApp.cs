@@ -7,9 +7,6 @@ using SistemaDeCadastro.Infra.Interface;
 
 namespace SistemaDeCadastro.APP.APP
 {
-    // Limpezas globais (todas as instituicoes). Sao operacoes destrutivas e irreversiveis,
-    // exclusivas do administrador da plataforma: alem da policy SaasAdmin no controller,
-    // cada metodo confere aqui o perfil do usuario logado (defesa em profundidade).
     public class MaintenanceApp : IMaintenanceApp
     {
         private const string NotAllowedMessage = "Apenas o administrador da plataforma pode executar esta operação.";
@@ -47,7 +44,6 @@ namespace SistemaDeCadastro.APP.APP
                 ret.Message = $"Dados do sistema zerados: {removed.Total} registro(s) removido(s).";
             });
 
-        // Parte comum a todas as operacoes: confere o perfil, executa e trata o erro.
         private async Task<ApiResponse> Run(Func<ApiResponse, Task> operation)
         {
             var ret = new ApiResponse();

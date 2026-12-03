@@ -10,26 +10,18 @@ using System.Threading.Tasks;
 
 namespace SistemaDeCadastro.Infra.Repository
 {
-    // Repositorio de leitura do back-office. Todas as consultas usam AsNoTracking e,
-    // quando precisam de visao global (idosos, doses), IgnoreQueryFilters para
-    // ultrapassar o filtro de tenant -- essa e a unica visao que enxerga todas as
-    // instituicoes, e ela so fica acessivel ao administrador do SaaS (ver controller).
-    // Nenhuma alteracao estrutural no banco: usa as tabelas existentes.
     public class AdminOverviewRepository : BaseRepository<Institution>, IAdminOverviewRepository
     {
         private readonly SistemaDeCadastroContext _context;
 
-        // Tolerancia (minutos) para considerar uma dose administrada "no prazo".
         private const int OnTimeToleranceMinutes = 60;
 
-        // Situacoes reais equivalentes, normalizadas para os codigos apresentados.
         private static readonly string[] ActiveStatuses = { "active", "ativo", "ativa" };
         private static readonly string[] TrialStatuses = { "trial" };
         private static readonly string[] PastDueStatuses = { "past_due", "pastdue", "inadimplente", "overdue", "atrasado" };
         private static readonly string[] CancelingStatuses = { "canceling", "cancelando", "cancelado", "canceled", "cancelled", "encerrado", "encerrada" };
         private static readonly string[] PaidStatuses = { "paid", "pago", "aprovado", "approved" };
 
-        // Status de dose que nao foi dada: nunca conta como administrada/no prazo.
         private static readonly string[] NotAdministeredStatuses =
             SistemaDeCadastro.Domain.Utils.MedicationStatus.NotAdministered;
 
@@ -48,7 +40,6 @@ namespace SistemaDeCadastro.Infra.Repository
             var monthEnd = monthStart.AddMonths(1);
             var thirtyDaysAgo = now.AddDays(-30);
 
-            // Faturamento (competencia = data de pagamento) no periodo atual e anterior.
             var revenue = await _context.SubscriptionPayments.AsNoTracking()
                 .Where(p => PaidStatuses.Contains(p.Status.ToLower())
                          && p.PaymentDate != null
@@ -61,17 +52,14 @@ namespace SistemaDeCadastro.Infra.Repository
                          && p.PaymentDate >= prevStart && p.PaymentDate < prevEnd)
                 .SumAsync(p => (decimal?)p.Amount) ?? 0m;
 
-            // Novas assinaturas iniciadas no periodo atual e anterior.
             var newSubs = await _context.Subscriptions.AsNoTracking()
                 .CountAsync(s => s.StartDate >= curStart && s.StartDate < curEnd);
             var newSubsPrev = await _context.Subscriptions.AsNoTracking()
                 .CountAsync(s => s.StartDate >= prevStart && s.StartDate < prevEnd);
 
-            // Canceladas no periodo (data de fim dentro da janela).
             var canceledSubs = await _context.Subscriptions.AsNoTracking()
                 .CountAsync(s => s.EndDate != null && s.EndDate >= curStart && s.EndDate < curEnd);
 
-            // Instituicoes com assinatura ativa hoje.
             var activeInstitutionsCount = await _context.Subscriptions.AsNoTracking()
                 .Where(s => ActiveStatuses.Contains(s.Status.ToLower()) && (s.EndDate == null || s.EndDate > now))
                 .Select(s => s.InstitutionId)
@@ -84,7 +72,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .Distinct()
                 .CountAsync();
 
-            // Idosos gerenciados (visao global -- ignora o filtro de tenant).
             var totalResidents = await _context.Patients.AsNoTracking()
                 .IgnoreQueryFilters()
                 .CountAsync();
@@ -93,9 +80,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 ? (int)Math.Round((double)totalResidents / activeInstitutionsCount)
                 : 0;
 
-            // Doses administradas no mes corrente + % no prazo.
-            // As contagens sao feitas pelo banco (COUNT): nenhuma linha de administracao
-            // e trazida para a memoria da aplicacao.
             var monthDoses = _context.MedicationAdministrations.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(m => m.AdministeredDateTime != null
@@ -107,12 +91,10 @@ namespace SistemaDeCadastro.Infra.Repository
                 m.AdministeredDateTime <= m.ScheduledDateTime.AddMinutes(OnTimeToleranceMinutes));
             var onTimePct = dosesValue > 0 ? Math.Round((double)dosesOnTime / dosesValue * 100, 1) : 0;
 
-            // Adesao media por instituicao (doses no prazo / doses previstas).
             var adherenceByInstitution = (await GetAdherenceByInstitution()).Values.ToList();
 
             var avgAdherence = adherenceByInstitution.Count > 0 ? Math.Round(adherenceByInstitution.Average(), 1) : 0;
 
-            // Cuidadores ativos: funcionarios que administraram doses nos ultimos 30 dias.
             var activeCaregivers = await _context.MedicationAdministrations.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(m => m.EmployeeId != null && m.AdministeredDateTime != null && m.AdministeredDateTime >= thirtyDaysAgo)
@@ -158,7 +140,6 @@ namespace SistemaDeCadastro.Infra.Repository
 
         public async Task<List<AdminRevenueTrendPointDTO>> GetRevenueTrend(string period)
         {
-            // Evolucao sempre nos ultimos 12 meses (serie historica), agregada por mes.
             var now = DateTime.Now;
             var startMonth = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
 
@@ -265,8 +246,6 @@ namespace SistemaDeCadastro.Infra.Repository
 
         public async Task<AdminInstitutionsPageDTO> GetInstitutions(string? search, string? status, long? planId, string? sort, int page, int perPage)
         {
-            // As instituicoes sao os tenants do SaaS (poucos registros por natureza):
-            // carregamos os agregados por instituicao e paginamos em memoria.
             var institutions = await _context.Institutions.AsNoTracking()
                 .Select(i => new { i.Id, i.Name })
                 .ToListAsync();
@@ -363,11 +342,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .ToListAsync();
         }
 
-        // ---------- Helpers ----------
-
-        // Adesao (%) por instituicao = doses dadas no prazo / doses registradas.
-        // O agrupamento e as contagens sao feitos pelo banco (GROUP BY + COUNT): volta
-        // uma linha por instituicao, e nao todas as administracoes de todos os tenants.
         private async Task<Dictionary<long, double>> GetAdherenceByInstitution()
         {
             var rows = await _context.MedicationAdministrations.AsNoTracking()

@@ -16,6 +16,8 @@ namespace SistemaDeCadastro.APP.Interface
 
         Task<ApiResponse> ResetPassword(ResetPasswordRequestDTO request);
 
+        Task<ApiResponse> ChangePassword(long userId, ChangePasswordRequestDTO request);
+
         Task<bool> IsSessionValid(System.Security.Claims.ClaimsPrincipal principal);
 
     }

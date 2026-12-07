@@ -218,6 +218,70 @@ namespace SistemadeCadastro.Test
             Assert.Equal(PasswordValidator.MensagemInvalido, reset.Message);
         }
 
+        [Fact]
+        public async Task ChangePassword_WithCorrectCurrent_AllowsLoginWithNewPassword()
+        {
+            var (ctx, app, _) = await Setup();
+            using var _ctx = ctx;
+
+            const string NewPassword = "NovaSenha123";
+            var change = await app.ChangePassword(10, new ChangePasswordRequestDTO
+            {
+                CurrentPassword = Password, NewPassword = NewPassword
+            });
+
+            Assert.True(change.Success);
+            Assert.False((await Login(app, Email, Password)).Success);
+            Assert.True((await Login(app, Email, NewPassword)).Success);
+        }
+
+        [Fact]
+        public async Task ChangePassword_WithWrongCurrent_IsRejected()
+        {
+            var (ctx, app, _) = await Setup();
+            using var _ctx = ctx;
+
+            var change = await app.ChangePassword(10, new ChangePasswordRequestDTO
+            {
+                CurrentPassword = "errada123", NewPassword = "NovaSenha123"
+            });
+
+            Assert.False(change.Success);
+            Assert.Equal("Senha atual incorreta.", change.Message);
+            Assert.True((await Login(app, Email, Password)).Success);
+        }
+
+        [Fact]
+        public async Task ChangePassword_WithWeakNewPassword_IsRejected()
+        {
+            var (ctx, app, _) = await Setup();
+            using var _ctx = ctx;
+
+            var change = await app.ChangePassword(10, new ChangePasswordRequestDTO
+            {
+                CurrentPassword = Password, NewPassword = "123456"
+            });
+
+            Assert.False(change.Success);
+            Assert.Equal(PasswordValidator.MensagemInvalido, change.Message);
+            Assert.True((await Login(app, Email, Password)).Success);
+        }
+
+        [Fact]
+        public async Task ChangePassword_WithSameAsCurrent_IsRejected()
+        {
+            var (ctx, app, _) = await Setup();
+            using var _ctx = ctx;
+
+            var change = await app.ChangePassword(10, new ChangePasswordRequestDTO
+            {
+                CurrentPassword = Password, NewPassword = Password
+            });
+
+            Assert.False(change.Success);
+            Assert.True((await Login(app, Email, Password)).Success);
+        }
+
         [Theory]
         [InlineData("", false)]
         [InlineData("1234567", false)]

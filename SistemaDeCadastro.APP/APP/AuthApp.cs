@@ -223,6 +223,67 @@ namespace SistemaDeCadastro.APP.APP
             }
         }
 
+        public async Task<ApiResponse> ChangePassword(long userId, ChangePasswordRequestDTO request)
+        {
+            ApiResponse response = new ApiResponse();
+            try
+            {
+                if (request == null ||
+                    string.IsNullOrEmpty(request.CurrentPassword) ||
+                    string.IsNullOrEmpty(request.NewPassword))
+                {
+                    response.Success = false;
+                    response.Message = "Informe a senha atual e a nova senha.";
+                    return response;
+                }
+
+                if (!PasswordValidator.IsValid(request.NewPassword))
+                {
+                    response.Success = false;
+                    response.Message = PasswordValidator.MensagemInvalido;
+                    return response;
+                }
+
+                var user = await _loginAccountRepository.GetByUserId(userId);
+
+                if (user == null || !user.Active)
+                {
+                    response.Success = false;
+                    response.Message = "Usuário não encontrado.";
+                    return response;
+                }
+
+                if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
+                {
+                    response.Success = false;
+                    response.Message = "Senha atual incorreta.";
+                    return response;
+                }
+
+                if (BCrypt.Net.BCrypt.Verify(request.NewPassword, user.PasswordHash))
+                {
+                    response.Success = false;
+                    response.Message = "A nova senha deve ser diferente da senha atual.";
+                    return response;
+                }
+
+                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+                await _loginAccountRepository.Update(user);
+
+                _attemptGuard.Reset(user.Email);
+
+                response.Success = true;
+                response.Message = "Senha alterada com sucesso.";
+                return response;
+            }
+            catch (Exception ex)
+            {
+                response.Success = false;
+                response.Message = ApiErrors.From(ex);
+                return response;
+            }
+        }
+
         private static string GenerateResetCode()
         {
             return RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");

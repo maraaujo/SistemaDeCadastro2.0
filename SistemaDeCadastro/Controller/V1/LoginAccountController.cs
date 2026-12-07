@@ -50,6 +50,16 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(ret);
         }
 
+        [HttpPost("ChangePassword")]
+        public async Task<IActionResult> ChangePassword(ChangePasswordRequestDTO request)
+        {
+            if (!long.TryParse(User.FindFirst("UserId")?.Value, out var userId))
+                return Unauthorized();
+
+            var ret = await _authApp.ChangePassword(userId, request);
+            return Ok(ret);
+        }
+
         [HttpGet("GetLoginAccountById/{id}")]
         public async Task<IActionResult> GetLoginAccountById(long id)
         {

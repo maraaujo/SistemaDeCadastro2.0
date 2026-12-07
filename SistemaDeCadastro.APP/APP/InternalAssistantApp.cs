@@ -37,10 +37,6 @@ namespace SistemaDeCadastro.APP.APP
                 {
                     answer = await AnswerDelayedMedicinesQuestion(dto);
                 }
-                else if (dto.PatientId !=  0)
-                {
-                    answer = await AnswerPatientMedicineQuestion(dto);
-                }
                 else if (IsTodayAdministrationsQuestion(question))
                 {
                     answer = await AnswerTodayAdministrationsQuestion(dto);
@@ -48,6 +44,10 @@ namespace SistemaDeCadastro.APP.APP
                 else if (IsDailySummaryQuestion(question))
                 {
                     answer = await AnswerDailySummaryQuestion(dto);
+                }
+                else if (IsPatientMedicineQuestion(question) || dto.PatientId != 0)
+                {
+                    answer = await AnswerPatientMedicineQuestion(dto);
                 }
                 else
                 {
@@ -77,7 +77,8 @@ namespace SistemaDeCadastro.APP.APP
         {
             return question.Contains("medicamentos do acolhido")
                 || question.Contains("remedios do acolhido")
-                || question.Contains("Quais medicamentos estão vinculados a este paciente")
+                || question.Contains("medicamentos vinculados")
+                || question.Contains("vinculados a este paciente")
                 || question.Contains("medicamentos esse acolhido")
                 || question.Contains("medicamentos esse paciente")
                 || question.Contains("quais medicamentos ele usa")
@@ -87,10 +88,9 @@ namespace SistemaDeCadastro.APP.APP
 
         private bool IsTodayAdministrationsQuestion(string question)
         {
-            return question.Contains("administracoes feitas hoje")
-                || question.Contains("administrados hoje")
-                || question.Contains("administrado hoje")
-                || question.Contains("o que foi administrado hoje");
+            return question.Contains("hoje")
+                && (question.Contains("administrac")
+                    || question.Contains("administrad"));
         }
 
         private bool IsDailySummaryQuestion(string question)

@@ -68,6 +68,13 @@ namespace SistemaDeCadastro.APP.APP
             return account == null || !CanView(account) ? null : ToDTO(account);
         }
 
+        public async Task<LoginAccountDTO> GetByUserId(long userId)
+        {
+            var account = await _repo.GetByUserId(userId);
+
+            return account == null || !CanView(account) ? null : ToDTO(account);
+        }
+
         private static LoginAccountDTO ToDTO(LoginAccount account) => new()
         {
             Id = account.Id,

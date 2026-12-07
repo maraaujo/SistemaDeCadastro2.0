@@ -7,6 +7,7 @@ namespace SistemaDeCadastro.APP.Interface
     {
         Task<List<LoginAccountDTO>> GetAll();
         Task<LoginAccountDTO?> GetById(long id);
+        Task<LoginAccountDTO?> GetByUserId(long userId);
         Task<ApiResponse> Create(CreateLoginAccountDTO entity);
         Task<ApiResponse> Update(UpdateLoginAccountDTO entity);
         Task<ApiResponse> Delete(long id);

@@ -67,6 +67,16 @@ namespace SistemaDeCadastro.Controller.V1
             return Ok(item);
         }
 
+        [HttpGet("GetMyAccount")]
+        public async Task<IActionResult> GetMyAccount()
+        {
+            if (!long.TryParse(User.FindFirst("UserId")?.Value, out var userId))
+                return Unauthorized();
+
+            var item = await _app.GetByUserId(userId);
+            return Ok(item);
+        }
+
         [HttpGet("GetAllLoginAccounts")]
         public async Task<IActionResult> GetAllLoginAccounts()
         {

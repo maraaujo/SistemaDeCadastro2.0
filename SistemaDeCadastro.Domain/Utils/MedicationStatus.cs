@@ -3,19 +3,30 @@ using System.Linq;
 
 namespace SistemaDeCadastro.Domain.Utils
 {
-    // Regra unica para interpretar o status (texto livre) de uma administracao de
-    // medicamento. Usada no registro, nos lembretes, no relatorio do dia e no painel
-    // administrativo, para que todos decidam "a dose foi dada?" da mesma forma.
     public static class MedicationStatus
     {
-        // Status (pt-BR ou en) que indicam que a dose foi efetivamente administrada.
+        public const string Administrado = "Administrado";
+        public const string NaoAdministrado = "Não administrado";
+        public const string Atrasado = "Atrasado";
+        public const string Cancelado = "Cancelado";
+
+        public static readonly string[] All = { Administrado, NaoAdministrado, Atrasado, Cancelado };
+
+        public static string? Normalize(string? value) =>
+            All.FirstOrDefault(s => string.Equals(s, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        public static string InvalidStatusMessage =>
+            $"Status inválido. Use: {string.Join(", ", All)}.";
+
+        public static bool HasAdministrationTime(string status) =>
+            status == Administrado || status == Atrasado;
+
         public static readonly string[] Administered =
         {
             "Administrado", "Administrada", "Realizado", "Realizada",
             "Ministrado", "Ministrada", "Administered"
         };
 
-        // Status que indicam que a dose NAO foi administrada (recusa, cancelamento...).
         public static readonly string[] NotAdministered =
         {
             "Não administrado", "Nao administrado", "Não administrada", "Nao administrada",
@@ -31,8 +42,6 @@ namespace SistemaDeCadastro.Domain.Utils
             !string.IsNullOrWhiteSpace(status) &&
             NotAdministered.Any(s => s.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase));
 
-        // A dose conta como dada quando o status nao a marca como "nao administrada" e
-        // ha horario de administracao registrado (ou o status diz que foi administrada).
         public static bool WasGiven(string? status, DateTime? administeredDateTime) =>
             !IsNotAdministered(status) &&
             (administeredDateTime != null || IsAdministered(status));

@@ -23,6 +23,8 @@ namespace SistemaDeCadastro.Domain.Models.Stage
         public virtual Institution Institution { get; set; }
         public DateTime AdmissionDate { get; set; }
 
+        public bool Active { get; set; } = true;
+
         public long? DepartmentId { get; set; }
 
         public virtual Department Department { get; set; }

@@ -15,23 +15,16 @@ namespace SistemaDeCadastro.Infra.Repository
     {
         private readonly SistemaDeCadastroContext _context;
 
-        /// <summary>Recebe o contexto do banco por injecao de dependencia e repassa ao BaseRepository.</summary>
         public PatientRepository(SistemaDeCadastroContext context)
             : base(context)
         {
             _context = context;
         }
 
-        /// <summary>
-
-        
-        /// </summary>
         public async Task<DetailsPatientDTO?> DetailsPatient(long id)
         {
             try
             {
-                //aqui ele vai trazer todos os dados do paciente,
-                //incluindo os responsaveis, condicoes clinicas, medicamentos e agendamentos
                 var details = await (from pa in _context.Patients.AsNoTracking()
                                      join re in _context.Responsibles.AsNoTracking()
                                          on pa.Id equals re.PatientId into responsibleGroup
@@ -73,7 +66,6 @@ namespace SistemaDeCadastro.Infra.Repository
                                              Id = b != null ? b.Id : 0,
                                              Name = b != null ? b.Name : "tipo sanguíneo não informado",
                                          },
-                                          // se não existir, retorna lista vazia
                                           Responsibles = re != null
                                               ? new List<ResponsibleListDTO>
                                               {
@@ -88,8 +80,6 @@ namespace SistemaDeCadastro.Infra.Repository
                                               }
                                               : new List<ResponsibleListDTO>(),
 
-                             
-                                       
                                          ClinicalConditions = new List<ClinicalConditionDTO>
                                          {
                                              new ClinicalConditionDTO
@@ -125,27 +115,21 @@ namespace SistemaDeCadastro.Infra.Repository
                                                  Observations = ap != null ? ap.Observations : "observações não informadas",
                                              }
                                          } : new List<AppointmentListDTO>()
-                                         //vazio para se não houver agendamentos
                                      }).ToListAsync();
-               
+
                 if (!details.Any())
                 {
                     return null;
                 }
                 var result = new DetailsPatientDTO
                 {
-                    // do resultado da consulta 
-                    // eu pego o primeiro da lista e apago as duplicidades
                     Patient = details.First().Patient,
                     BloodType = details.First().BloodType,
-
-                  
 
                     Responsibles = details
                     .SelectMany(d => d.Responsibles ?? Enumerable.Empty<ResponsibleListDTO>())
                     .Where(r => r.Id != 0)
                     .GroupBy(r => r.Id)
-                    //aqui eu tiro a duplicidade
                     .Select(g => g.First())
                     .ToList(),
 
@@ -171,8 +155,6 @@ namespace SistemaDeCadastro.Infra.Repository
                     .ToList()
                             };
 
-                //essa consulta separada é para trazer os medicamentos
-                //programados com o nome do funcionário responsável, que não estava sendo trazido na consulta acima.
                 result.ScheduledMedicines = await (
                     from mpcc in _context.MedicinePatientClinicalConditions.AsNoTracking()
                     join pcc in _context.PatientClinicalConditions.AsNoTracking()
@@ -213,20 +195,14 @@ namespace SistemaDeCadastro.Infra.Repository
             }
         }
 
-        
-   
         public async Task<PagedPatientDTO> FilterPatient(PatientFilterDTO filter)
         {
             var page = filter.Page <= 0 ? 1 : filter.Page;
 
-       
             var query =  _context.Patients.AsNoTracking();
-                
-           
+
             if(filter.ClinicalConditionIds != null && filter.ClinicalConditionIds.Any())
             {
-                //aqui ele vai filtrar os pacientes que possuem alguma condição clínica que esteja na lista de ids de condições clínicas
-               
                 query = query.Where(p => p.PatientClinicalConditions.Any(c => filter.ClinicalConditionIds.Contains(c.ClinicalConditionId)));
             }
 
@@ -235,14 +211,12 @@ namespace SistemaDeCadastro.Infra.Repository
                 query = query.Where(mp => mp.Id == filter.PatientId.Value);
             }
 
-
-            
             var ret = new PagedPatientDTO();
 
             ret.Page = page;
 
             ret.Count = await query.CountAsync();
-// ret.Count % ret.IntensPerPage > 0 pega o resto de 
+
             ret.TotalPages = ret.Count % ret.ItensPerPage > 0
                 ? (ret.Count / ret.ItensPerPage) + 1
                 : ret.Count / ret.ItensPerPage;
@@ -265,7 +239,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return ret;
         }
         
-  
         public async Task<Patient>? FindPatientByCPF(string cpf, long institutionId)
         {
             var existingPatient = await FindBy(c => c.Cpf == cpf && c.InstitutionId == institutionId);
@@ -273,12 +246,11 @@ namespace SistemaDeCadastro.Infra.Repository
 
         }
 
-       
         public async Task<List<Patient>> GetPatientById(long id)
         {
             return await FindBy(c => c.Id == id);
         }
-        //retorna o paciente com essas entidades relacionadas (responsaveis, condicoes clinicas e medicamentos programados)
+
         public async Task<Patient?> GetByIdWithRelations(long id)
         {
             return await _context.Patients
@@ -288,10 +260,8 @@ namespace SistemaDeCadastro.Infra.Repository
                 .FirstOrDefaultAsync(p => p.Id == id);
         }
 
-        //esse metodo é para deletar o paciente e suas dependencias 
         public async Task ExecuteInTransaction(Func<Task> action)
         {
-            
             if (!_context.Database.IsRelational() || _context.Database.CurrentTransaction != null)
             {
                 await action();
@@ -301,7 +271,6 @@ namespace SistemaDeCadastro.Infra.Repository
             await using var transaction = await _context.Database.BeginTransactionAsync();
             await action();
             await transaction.CommitAsync();
-            // Em caso de excecao o "await using" desfaz (rollback) tudo o que foi gravado.
         }
 
         public async Task DeletePatientWithDependencies(Patient patient)
@@ -355,7 +324,6 @@ namespace SistemaDeCadastro.Infra.Repository
             });
         }
 
-        
         public async Task RemovePatientItems(
             IEnumerable<Responsible> responsibles,
             IEnumerable<PatientClinicalCondition> conditions,
@@ -380,28 +348,22 @@ namespace SistemaDeCadastro.Infra.Repository
 
             await _context.SaveChangesAsync();
         }
-      
-
-        
 
         public async Task CreatePatient(Patient patient)
         {
             await Create(patient);
         }
 
-        
         public async Task UpdatePatient(Patient patient)
         {
             await Update(patient);
         }
-
 
         public async Task DeletePatient(Patient patient)
         {
             await Delete(patient);
         }
 
-      
         public async Task GetPatientByAny(string patient)
         {
             await Any(c => c.Name == patient);

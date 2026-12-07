@@ -13,9 +13,6 @@ namespace SistemaDeCadastro.APP.APP
         private readonly IPatientRepository _patientRepository;
         private readonly IEmployeeRepository _employeeRepository;
 
-        /// <summary>
-        /// Recebe por injecao de dependencia os repositorios de vinculo acolhido-funcionario, acolhido e funcionario.
-        /// </summary>
         public PatientEmployeeApp(IPatientEmployeeRepository repo, IPatientRepository patientRepository, IEmployeeRepository employeeRepository)
         {
             _repo = repo;
@@ -23,8 +20,6 @@ namespace SistemaDeCadastro.APP.APP
             _employeeRepository = employeeRepository;
         }
 
-        // Acolhido e funcionario vem do cliente: os dois precisam ser da instituicao
-        // do usuario (os repositorios ja aplicam o filtro de instituicao).
         private async Task<string?> ValidateReferences(long patientId, long employeeId)
         {
             if (!await _patientRepository.Any(p => p.Id == patientId))
@@ -33,28 +28,15 @@ namespace SistemaDeCadastro.APP.APP
                 return "Funcionário não encontrado para a instituição do usuário logado.";
             return null;
         }
-        /// <summary>
-        /// Repassa o filtro ao repositorio e devolve a lista paginada de vinculos acolhido-funcionario.
-        /// </summary>
         public async Task<PagedPatientEmployeeDTO> GetPagedPatientEmployeeByFilter(PatientEmployeeFilterDTO filter)
         {
             return await _repo.GetPagedPatientEmployeeByFilter(filter);
         }
 
-        /// <summary>
-        /// Devolve todos os vinculos acolhido-funcionario visiveis para a instituicao.
-        /// </summary>
         public async Task<List<PatientEmployee>> GetAll() => await _repo.GetAllReadOnly();
 
-        /// <summary>
-        /// Busca um vinculo acolhido-funcionario pelo Id; devolve null se nao existir.
-        /// </summary>
         public async Task<PatientEmployee?> GetById(long id) => (await _repo.FindBy(p => p.Id == id)).FirstOrDefault();
 
-        /// <summary>
-        /// Cria o vinculo de um funcionario responsavel por um acolhido (funcao, inicio e fim),
-        /// desde que acolhido e funcionario sejam da instituicao do usuario.
-        /// </summary>
         public async Task<ApiResponse> Create(CreatePatientEmployeeDTO entity)
         {
             var ret = new ApiResponse();
@@ -86,10 +68,6 @@ namespace SistemaDeCadastro.APP.APP
         return ret;
     }
 
-        /// <summary>
-        /// Atualiza um vinculo acolhido-funcionario existente ("Vinculo nao encontrado." se nao existir),
-        /// validando que acolhido e funcionario sao da instituicao do usuario.
-        /// </summary>
         public async Task<ApiResponse> Update(UpdatePatientEmployeeDTO entity)
         {
             var ret = new ApiResponse();
@@ -126,9 +104,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-        /// <summary>
-        /// Exclui o vinculo acolhido-funcionario com o Id informado. Retorna Success = false com mensagem de "nao encontrado" se o Id nao existir (ou for de outra instituicao).
-        /// </summary>
         public async Task<ApiResponse> Delete(long id)
         {
             var ret = new ApiResponse();

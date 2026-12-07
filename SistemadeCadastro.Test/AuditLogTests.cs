@@ -26,8 +26,6 @@ namespace SistemadeCadastro.Test
             return new SistemaDeCadastroContext(options, new FakeUser(userId));
         }
 
-        // Na vida real o usuario logado sempre existe (log_acesso.id_usuario tem FK
-        // para contas_login). Cadastra a conta dele sem auditoria (sem usuario).
         private static async Task<SistemaDeCadastroContext> CreateContextWithLoggedUser(string dbName)
         {
             using (var seed = CreateContext(dbName, userId: null))

@@ -3,22 +3,10 @@ using System.Linq;
 
 namespace SistemaDeCadastro.Domain.Validators
 {
-    /// <summary>
-    /// Validação de telefone brasileiro centralizada e reutilizável.
-    /// Aceita entradas com ou sem máscara, por exemplo:
-    ///   "(61) 99999-9999", "61999999999", "(61) 3333-3333", "6133333333".
-    /// Remove a máscara e valida:
-    ///   - Fixo: 10 dígitos (DDD + 8 dígitos, primeiro dígito do assinante entre 2 e 5).
-    ///   - Celular: 11 dígitos (DDD + 9 dígitos, nono dígito iniciando em 9).
-    ///   - DDD válido.
-    /// Recomenda-se armazenar apenas os números (<see cref="Normalize"/>), deixando a
-    /// máscara para apresentação no frontend.
-    /// </summary>
     public static class PhoneValidator
     {
         public const string MensagemInvalido = "Telefone inválido.";
 
-        // DDDs válidos no Brasil (Plano Nacional de Discagem da Anatel).
         private static readonly HashSet<int> ValidAreaCodes = new()
         {
             11, 12, 13, 14, 15, 16, 17, 18, 19,
@@ -32,9 +20,6 @@ namespace SistemaDeCadastro.Domain.Validators
             91, 92, 93, 94, 95, 96, 97, 98, 99
         };
 
-        /// <summary>
-        /// Remove tudo que não for dígito. Retorna string vazia se a entrada for nula.
-        /// </summary>
         public static string Normalize(string? phone)
         {
             if (string.IsNullOrWhiteSpace(phone))
@@ -43,10 +28,6 @@ namespace SistemaDeCadastro.Domain.Validators
             return new string(phone.Where(char.IsDigit).ToArray());
         }
 
-        /// <summary>
-        /// Indica se o telefone é válido (fixo com 10 dígitos ou celular com 11),
-        /// aceitando entrada com ou sem máscara.
-        /// </summary>
         public static bool IsValid(string? phone)
         {
             var digits = Normalize(phone);
@@ -62,11 +43,9 @@ namespace SistemaDeCadastro.Domain.Validators
 
             if (digits.Length == 11)
             {
-                // Celular: nono dígito deve iniciar em 9.
                 return subscriberFirstDigit == '9';
             }
 
-            // Fixo: primeiro dígito do assinante entre 2 e 5.
             return subscriberFirstDigit >= '2' && subscriberFirstDigit <= '5';
         }
     }

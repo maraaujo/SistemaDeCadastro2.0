@@ -13,8 +13,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         public string IpAddress { get; set; }
         public string UserName { get; set; }
 
-        // Detalhe da auditoria: campos alterados (valor antigo -> novo) ou o nome
-        // do registro criado/excluido.
         public string Observation { get; set; }
     }
 }

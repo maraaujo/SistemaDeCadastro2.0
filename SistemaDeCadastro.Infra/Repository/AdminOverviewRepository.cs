@@ -10,44 +10,28 @@ using System.Threading.Tasks;
 
 namespace SistemaDeCadastro.Infra.Repository
 {
-    // Repositorio de leitura do back-office. Todas as consultas usam AsNoTracking e,
-    // quando precisam de visao global (idosos, doses), IgnoreQueryFilters para
-    // ultrapassar o filtro de tenant -- essa e a unica visao que enxerga todas as
-    // instituicoes, e ela so fica acessivel ao administrador do SaaS (ver controller).
-    // Nenhuma alteracao estrutural no banco: usa as tabelas existentes.
     public class AdminOverviewRepository : BaseRepository<Institution>, IAdminOverviewRepository
     {
         private readonly SistemaDeCadastroContext _context;
 
-        // Tolerancia (minutos) para considerar uma dose administrada "no prazo".
         private const int OnTimeToleranceMinutes = 60;
 
-        // Situacoes reais equivalentes, normalizadas para os codigos apresentados.
         private static readonly string[] ActiveStatuses = { "active", "ativo", "ativa" };
         private static readonly string[] TrialStatuses = { "trial" };
         private static readonly string[] PastDueStatuses = { "past_due", "pastdue", "inadimplente", "overdue", "atrasado" };
         private static readonly string[] CancelingStatuses = { "canceling", "cancelando", "cancelado", "canceled", "cancelled", "encerrado", "encerrada" };
         private static readonly string[] PaidStatuses = { "paid", "pago", "aprovado", "approved" };
 
-        // Status de dose que nao foi dada: nunca conta como administrada/no prazo.
         private static readonly string[] NotAdministeredStatuses =
             SistemaDeCadastro.Domain.Utils.MedicationStatus.NotAdministered;
 
         private static readonly string[] MonthAbbr = { "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
 
-        /// <summary>Recebe o contexto do banco por injecao de dependencia e repassa ao BaseRepository.</summary>
         public AdminOverviewRepository(SistemaDeCadastroContext context) : base(context)
         {
             _context = context;
         }
 
-        /// <summary>
-        /// Calcula os KPIs do painel do administrador para o periodo ("30d", "90d" ou "12m"; outro valor = 90d):
-        /// faturamento pago no periodo e no periodo anterior de mesmo tamanho, novas assinaturas, saldo
-        /// (novas - canceladas), instituicoes ativas e em trial, total de idosos de todas as instituicoes,
-        /// doses do mes corrente e % no prazo (ate 60 min de atraso), adesao media por instituicao e
-        /// cuidadores que administraram doses nos ultimos 30 dias. Idosos e doses usam IgnoreQueryFilters.
-        /// </summary>
         public async Task<AdminOverviewKpisDTO> GetKpis(string period)
         {
             var (curStart, curEnd, prevStart, prevEnd) = GetPeriodRange(period);
@@ -56,7 +40,6 @@ namespace SistemaDeCadastro.Infra.Repository
             var monthEnd = monthStart.AddMonths(1);
             var thirtyDaysAgo = now.AddDays(-30);
 
-            // Faturamento (competencia = data de pagamento) no periodo atual e anterior.
             var revenue = await _context.SubscriptionPayments.AsNoTracking()
                 .Where(p => PaidStatuses.Contains(p.Status.ToLower())
                          && p.PaymentDate != null
@@ -69,17 +52,14 @@ namespace SistemaDeCadastro.Infra.Repository
                          && p.PaymentDate >= prevStart && p.PaymentDate < prevEnd)
                 .SumAsync(p => (decimal?)p.Amount) ?? 0m;
 
-            // Novas assinaturas iniciadas no periodo atual e anterior.
             var newSubs = await _context.Subscriptions.AsNoTracking()
                 .CountAsync(s => s.StartDate >= curStart && s.StartDate < curEnd);
             var newSubsPrev = await _context.Subscriptions.AsNoTracking()
                 .CountAsync(s => s.StartDate >= prevStart && s.StartDate < prevEnd);
 
-            // Canceladas no periodo (data de fim dentro da janela).
             var canceledSubs = await _context.Subscriptions.AsNoTracking()
                 .CountAsync(s => s.EndDate != null && s.EndDate >= curStart && s.EndDate < curEnd);
 
-            // Instituicoes com assinatura ativa hoje.
             var activeInstitutionsCount = await _context.Subscriptions.AsNoTracking()
                 .Where(s => ActiveStatuses.Contains(s.Status.ToLower()) && (s.EndDate == null || s.EndDate > now))
                 .Select(s => s.InstitutionId)
@@ -92,7 +72,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .Distinct()
                 .CountAsync();
 
-            // Idosos gerenciados (visao global -- ignora o filtro de tenant).
             var totalResidents = await _context.Patients.AsNoTracking()
                 .IgnoreQueryFilters()
                 .CountAsync();
@@ -101,9 +80,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 ? (int)Math.Round((double)totalResidents / activeInstitutionsCount)
                 : 0;
 
-            // Doses administradas no mes corrente + % no prazo.
-            // As contagens sao feitas pelo banco (COUNT): nenhuma linha de administracao
-            // e trazida para a memoria da aplicacao.
             var monthDoses = _context.MedicationAdministrations.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(m => m.AdministeredDateTime != null
@@ -115,12 +91,10 @@ namespace SistemaDeCadastro.Infra.Repository
                 m.AdministeredDateTime <= m.ScheduledDateTime.AddMinutes(OnTimeToleranceMinutes));
             var onTimePct = dosesValue > 0 ? Math.Round((double)dosesOnTime / dosesValue * 100, 1) : 0;
 
-            // Adesao media por instituicao (doses no prazo / doses previstas).
             var adherenceByInstitution = (await GetAdherenceByInstitution()).Values.ToList();
 
             var avgAdherence = adherenceByInstitution.Count > 0 ? Math.Round(adherenceByInstitution.Average(), 1) : 0;
 
-            // Cuidadores ativos: funcionarios que administraram doses nos ultimos 30 dias.
             var activeCaregivers = await _context.MedicationAdministrations.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(m => m.EmployeeId != null && m.AdministeredDateTime != null && m.AdministeredDateTime >= thirtyDaysAgo)
@@ -164,13 +138,8 @@ namespace SistemaDeCadastro.Infra.Repository
             };
         }
 
-        /// <summary>
-        /// Serie de faturamento pago por mes nos ultimos 12 meses (inclui o mes atual), com rotulo "Mes/AA".
-        /// Meses sem pagamento aparecem com 0. O parametro period e ignorado.
-        /// </summary>
         public async Task<List<AdminRevenueTrendPointDTO>> GetRevenueTrend(string period)
         {
-            // Evolucao sempre nos ultimos 12 meses (serie historica), agregada por mes.
             var now = DateTime.Now;
             var startMonth = new DateTime(now.Year, now.Month, 1).AddMonths(-11);
 
@@ -193,10 +162,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return result;
         }
 
-        /// <summary>
-        /// Para cada mes do periodo (do mes de inicio ate o mes atual), conta quantas assinaturas comecaram
-        /// (StartDate) e quantas terminaram (EndDate) naquele mes. O agrupamento e feito em memoria.
-        /// </summary>
         public async Task<List<AdminSubscriptionMovementPointDTO>> GetSubscriptionMovement(string period)
         {
             var (curStart, curEnd, _, _) = GetPeriodRange(period);
@@ -220,11 +185,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return result;
         }
 
-        /// <summary>
-        /// Distribuicao por plano: soma dos pagamentos pagos no periodo (agrupados pelo plano da assinatura),
-        /// numero de instituicoes com assinatura ativa hoje e o percentual de cada plano no faturamento.
-        /// Omite planos sem faturamento e sem contas; ordena do maior faturamento para o menor.
-        /// </summary>
         public async Task<List<AdminRevenueByPlanDTO>> GetRevenueByPlan(string period)
         {
             var (curStart, curEnd, _, _) = GetPeriodRange(period);
@@ -271,7 +231,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .ToList();
         }
 
-        /// <summary>Conta as assinaturas por situacao, normalizando os textos do banco (NormalizeStatus); ordena da mais frequente para a menos.</summary>
         public async Task<List<AdminSubscriptionStatusDTO>> GetSubscriptionStatus()
         {
             var statuses = await _context.Subscriptions.AsNoTracking()
@@ -285,17 +244,8 @@ namespace SistemaDeCadastro.Infra.Repository
                 .ToList();
         }
 
-        /// <summary>
-        /// Tabela de instituicoes do back-office. Para cada instituicao pega a assinatura mais recente
-        /// (maior StartDate) com plano, situacao normalizada, receita mensal (preco do plano), renovacao
-        /// (EndDate), total de idosos e % de adesao (estes dois ignorando o filtro por instituicao).
-        /// Depois filtra por nome (busca), situacao e plano, ordena (ApplySort) e pagina, tudo em memoria.
-        /// perPage invalido vira 10; page e limitada entre 1 e o total de paginas.
-        /// </summary>
         public async Task<AdminInstitutionsPageDTO> GetInstitutions(string? search, string? status, long? planId, string? sort, int page, int perPage)
         {
-            // As instituicoes sao os tenants do SaaS (poucos registros por natureza):
-            // carregamos os agregados por instituicao e paginamos em memoria.
             var institutions = await _context.Institutions.AsNoTracking()
                 .Select(i => new { i.Id, i.Name })
                 .ToListAsync();
@@ -383,7 +333,6 @@ namespace SistemaDeCadastro.Infra.Repository
             };
         }
 
-        /// <summary>Lista os planos ativos (id, nome e preco mensal) ordenados do mais barato para o mais caro.</summary>
         public async Task<List<AdminPlanOptionDTO>> GetPlans()
         {
             return await _context.Plans.AsNoTracking()
@@ -393,11 +342,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 .ToListAsync();
         }
 
-        // ---------- Helpers ----------
-
-        // Adesao (%) por instituicao = doses dadas no prazo / doses registradas.
-        // O agrupamento e as contagens sao feitos pelo banco (GROUP BY + COUNT): volta
-        // uma linha por instituicao, e nao todas as administracoes de todos os tenants.
         private async Task<Dictionary<long, double>> GetAdherenceByInstitution()
         {
             var rows = await _context.MedicationAdministrations.AsNoTracking()
@@ -419,7 +363,6 @@ namespace SistemaDeCadastro.Infra.Repository
                 r => r.Total > 0 ? Math.Round((double)r.OnTime / r.Total * 100, 1) : 0);
         }
 
-        /// <summary>Ordena as linhas da tabela de instituicoes conforme o codigo de ordenacao; padrao = maior receita primeiro.</summary>
         private static List<AdminInstitutionRowDTO> ApplySort(List<AdminInstitutionRowDTO> rows, string? sort)
         {
             return sort switch
@@ -433,10 +376,6 @@ namespace SistemaDeCadastro.Infra.Repository
             };
         }
 
-        /// <summary>
-        /// Converte a situacao gravada no banco (pt/en, maiusculas ou nao) para um codigo padrao:
-        /// active, trial, past_due ou canceling. Outros valores voltam em minusculas; vazio vira "unknown".
-        /// </summary>
         private static string NormalizeStatus(string? status)
         {
             var s = (status ?? string.Empty).Trim().ToLowerInvariant();
@@ -447,17 +386,12 @@ namespace SistemaDeCadastro.Infra.Repository
             return string.IsNullOrEmpty(s) ? "unknown" : s;
         }
 
-        /// <summary>Variacao percentual do valor atual em relacao ao anterior (1 casa decimal); null se o anterior for 0.</summary>
         private static double? ChangePct(double current, double previous)
         {
             if (previous == 0) return null;
             return Math.Round((current - previous) / previous * 100, 1);
         }
 
-        /// <summary>
-        /// Traduz o codigo do periodo em datas: janela atual de "agora - 30 dias / 90 dias / 12 meses" ate
-        /// agora (padrao 90 dias) e a janela anterior de mesmo tamanho, imediatamente antes. Usa DateTime.Now do servidor.
-        /// </summary>
         private static (DateTime curStart, DateTime curEnd, DateTime prevStart, DateTime prevEnd) GetPeriodRange(string period)
         {
             var now = DateTime.Now;
@@ -482,7 +416,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return (curStart, now, prevStart, prevEnd);
         }
 
-        /// <summary>Monta o rotulo do mes no formato "Abr/26" para os graficos.</summary>
         private static string MonthLabel(int year, int month)
         {
             return $"{MonthAbbr[month - 1]}/{year % 100:D2}";

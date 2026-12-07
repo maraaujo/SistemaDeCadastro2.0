@@ -2,10 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    /// <summary>
-    /// Indicadores (KPIs) da Visão geral do back-office administrativo do SaaS.
-    /// Os nomes JSON seguem o contrato consumido pelo dashboard (snake_case).
-    /// </summary>
     public class AdminOverviewKpisDTO
     {
         [JsonPropertyName("period")]
@@ -41,7 +37,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         [JsonPropertyName("prev")]
         public decimal Prev { get; set; }
 
-        // Nulo quando o período anterior é zero (evita divisão por zero -> exibe "—").
         [JsonPropertyName("change_pct")]
         public double? ChangePct { get; set; }
     }

@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    /// <summary>Ponto mensal da série de evolução do faturamento.</summary>
     public class AdminRevenueTrendPointDTO
     {
         [JsonPropertyName("month")]
@@ -12,7 +11,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         public decimal Amount { get; set; }
     }
 
-    /// <summary>Ponto mensal do movimento de assinaturas (novas x canceladas).</summary>
     public class AdminSubscriptionMovementPointDTO
     {
         [JsonPropertyName("month")]
@@ -25,7 +23,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         public int Canceled { get; set; }
     }
 
-    /// <summary>Faturamento agregado por plano no período.</summary>
     public class AdminRevenueByPlanDTO
     {
         [JsonPropertyName("plan")]
@@ -41,7 +38,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         public double Percentage { get; set; }
     }
 
-    /// <summary>Contagem de assinaturas por situação (para o donut).</summary>
     public class AdminSubscriptionStatusDTO
     {
         [JsonPropertyName("status")]

@@ -28,13 +28,7 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
             get => MedicineHistoric.Any() ? MedicineHistoric.OrderByDescending(c => c.LastTime).First().LastTime
                 .AddHours(Time) : null;
         }
-        //preencher o Time e o NextdicineTime
 
-        //O que foi feito abaixo chama-se inicializacao de variavel.
-        //Quando vce instancia a MedicinePatientIlnessDTO, se voce nao fizer a inicializacao abaixo     
-        //a propriedade MedicineHistoric abaixo iria ficar como null NULL. Isso eh ruim posteriomente quando 
-        //for efetuar logicas em cima dessa lista (por ex: if lista == null)
-
-        public List<MedicinePatientHistoricDTO> MedicineHistoric { get; set; } = new List<MedicinePatientHistoricDTO>(); //intanciando a lista para que ela não fiquei como nula.
+        public List<MedicinePatientHistoricDTO> MedicineHistoric { get; set; } = new List<MedicinePatientHistoricDTO>();
     }
 }

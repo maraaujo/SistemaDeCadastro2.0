@@ -6,10 +6,6 @@ using SistemaDeCadastro.Domain.Utils;
 
 namespace SistemaDeCadastro.Domain.SistemaCadastroContext;
 
-// Auditoria automatica: toda criacao, alteracao ou exclusao salva por um usuario
-// logado gera um registro em log_acesso com quem fez, o que fez, quando, de qual
-// IP e quais campos mudaram (valor antigo -> novo). Fica centralizado aqui para
-// valer para todas as telas, sem cada App precisar lembrar de gravar log.
 public partial class SistemaDeCadastroContext
 {
     private static readonly Dictionary<string, string> AuditEntityNames = new()
@@ -36,7 +32,6 @@ public partial class SistemaDeCadastroContext
         [nameof(SubscriptionPayment)] = "Pagamento de assinatura",
     };
 
-    // Campos cujo VALOR nunca vai para o log (so registra que foram alterados).
     private static readonly string[] AuditSensitiveFragments = { "password", "senha", "hash", "token", "secret" };
 
     private static readonly CultureInfo AuditCulture = CultureInfo.GetCultureInfo("pt-BR");
@@ -51,12 +46,6 @@ public partial class SistemaDeCadastroContext
         public string Details { get; init; } = string.Empty;
     }
 
-    /// <summary>
-    /// Sobrescreve o SaveChanges do EF para auditar: antes de salvar coleta as mudancas,
-    /// salva os dados do usuario e, se houver mudancas auditaveis, grava os registros de log_acesso
-    /// num segundo SaveChanges. Se gravar o log falhar, a alteracao do usuario continua salva.
-    /// Retorna o numero de linhas afetadas pelo primeiro save (o dos dados).
-    /// </summary>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         var pending = CollectPendingAudits(acceptAllChangesOnSuccess);
@@ -78,10 +67,6 @@ public partial class SistemaDeCadastroContext
         return result;
     }
 
-    /// <summary>
-    /// Versao assincrona do SaveChanges com auditoria (mesmo fluxo: coleta, salva os dados,
-    /// grava os logs e descarta os logs se a gravacao deles falhar). E a usada pelos repositorios.
-    /// </summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var pending = CollectPendingAudits(acceptAllChangesOnSuccess);
@@ -103,13 +88,8 @@ public partial class SistemaDeCadastroContext
         return result;
     }
 
-    // Antes de salvar: guarda o que mudou (depois do save os valores originais
-    // se perdem e as entidades excluidas saem do ChangeTracker).
     private List<PendingAudit> CollectPendingAudits(bool acceptAllChangesOnSuccess)
     {
-        // Sem usuario logado (ex.: o proprio login) nao ha quem registrar. Com
-        // acceptAllChangesOnSuccess=false o segundo SaveChanges regravaria as
-        // alteracoes, entao a auditoria e ignorada nesse caso (nao usado no sistema).
         if (_currentUserService?.UserId == null || !acceptAllChangesOnSuccess)
             return new List<PendingAudit>();
 
@@ -138,7 +118,6 @@ public partial class SistemaDeCadastroContext
         return pending;
     }
 
-    // Depois de salvar: monta os registros (o Id de quem foi criado ja existe).
     private List<AccessLog> AddAuditLogs(List<PendingAudit> pending)
     {
         var userId = _currentUserService!.UserId!.Value;
@@ -170,9 +149,6 @@ public partial class SistemaDeCadastroContext
         return logs;
     }
 
-    // Se gravar o log falhar, a alteracao do usuario (ja salva) nao pode ser
-    // desfeita nem gerar erro na tela: descarta os logs para nao ficarem presos
-    // no ChangeTracker e serem reenviados no proximo SaveChanges.
     private void DiscardAuditLogs(IEnumerable<AccessLog> logs, Exception ex)
     {
         foreach (var log in logs)
@@ -181,11 +157,6 @@ public partial class SistemaDeCadastroContext
         Console.WriteLine($"[Auditoria] Falha ao gravar log_acesso: {ex.GetBaseException().Message}");
     }
 
-    /// <summary>
-    /// Monta o texto das alteracoes de um registro modificado, no formato
-    /// "Campo: valor antigo -> valor novo; ..." (no log aparece com seta unicode). Campos sensiveis (senha, hash, token...)
-    /// aparecem so como "(alterado)". Sem diferencas reais retorna "Nenhum valor alterado.".
-    /// </summary>
     private static string DescribeChanges(EntityEntry entry)
     {
         var parts = new List<string>();
@@ -204,7 +175,6 @@ public partial class SistemaDeCadastroContext
         return parts.Count == 0 ? "Nenhum valor alterado." : string.Join("; ", parts);
     }
 
-    // Identificacao legivel de um registro criado/excluido (ex.: "Name: Felipe").
     private static string DescribeIdentity(EntityEntry entry)
     {
         var nameProp = entry.Properties.FirstOrDefault(p =>
@@ -213,10 +183,6 @@ public partial class SistemaDeCadastroContext
         return nameProp == null ? string.Empty : $"{nameProp.Metadata.Name}: {FormatValue(nameProp.CurrentValue)}";
     }
 
-    /// <summary>
-    /// Retorna o valor da chave primaria do registro como texto (chaves compostas separadas por "/"),
-    /// ou null se a entidade nao tiver chave.
-    /// </summary>
     private static string? FormatKey(EntityEntry entry)
     {
         var key = entry.Metadata.FindPrimaryKey();
@@ -226,22 +192,12 @@ public partial class SistemaDeCadastroContext
         return string.Join("/", key.Properties.Select(p => Convert.ToString(entry.Property(p.Name).CurrentValue, AuditCulture)));
     }
 
-    /// <summary>
-    /// Nome amigavel da entidade em portugues (tabela AuditEntityNames); se nao estiver mapeada, usa o nome da classe.
-    /// </summary>
     private static string EntityLabel(EntityEntry entry) =>
         AuditEntityNames.TryGetValue(entry.Metadata.ClrType.Name, out var label) ? label : entry.Metadata.ClrType.Name;
 
-    /// <summary>
-    /// True se o nome do campo contem algum trecho sensivel (password, senha, hash, token, secret), ignorando maiusculas.
-    /// </summary>
     private static bool IsSensitive(string propertyName) =>
         AuditSensitiveFragments.Any(f => propertyName.Contains(f, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Formata um valor para o log em padrao brasileiro: nulo/vazio vira "(vazio)", bool vira Sim/Nao,
-    /// datas em dd/MM/yyyy (com HH:mm quando ha horario), TimeSpan em hh:mm; textos longos sao truncados em 200.
-    /// </summary>
     private static string FormatValue(object? value) => value switch
     {
         null => "(vazio)",
@@ -254,9 +210,6 @@ public partial class SistemaDeCadastroContext
         _ => Truncate(Convert.ToString(value, AuditCulture) ?? string.Empty, AuditMaxValueLength),
     };
 
-    /// <summary>
-    /// Corta o texto para caber em "max" caracteres, terminando com reticencias (caractere unico) quando houver corte.
-    /// </summary>
     private static string Truncate(string value, int max) =>
         value.Length <= max ? value : value[..(max - 1)] + "…";
 }

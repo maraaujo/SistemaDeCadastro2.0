@@ -2,10 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    /// <summary>
-    /// Representa o endereço retornado pela API pública ViaCEP
-    /// (https://viacep.com.br/ws/{cep}/json/).
-    /// </summary>
     public class ViaCepAddressDTO
     {
         [JsonPropertyName("cep")]
@@ -32,7 +28,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         [JsonPropertyName("ddd")]
         public string? Ddd { get; set; }
 
-        // A ViaCEP responde { "erro": true } quando o CEP não existe.
         [JsonPropertyName("erro")]
         public bool Erro { get; set; }
     }

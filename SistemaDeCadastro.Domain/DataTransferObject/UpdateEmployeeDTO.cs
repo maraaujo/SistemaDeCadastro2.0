@@ -12,5 +12,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         public string Email { get; set; }
         public DateTime? AdmissionDate { get; set; }
         public long? DepartmentId { get; set; }
+        public bool? Active { get; set; }
     }
 }

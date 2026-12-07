@@ -15,29 +15,20 @@ namespace SistemaDeCadastro.Infra.Repository
     {
         private readonly SistemaDeCadastroContext _context;
 
-        /// <summary>Recebe o contexto do banco por injecao de dependencia e repassa ao BaseRepository.</summary>
         public EmployeeRepository(SistemaDeCadastroContext context) : base(context)
         {
             _context = context;
         }
 
-        /// <summary>Busca um funcionario pelo id; o filtro do contexto so devolve funcionarios da instituicao logada.</summary>
         public async Task<Employee?> GetById(long id)
         {
             return await _context.Employees.FirstOrDefaultAsync(e => e.Id == id);
         }
 
-        /// <summary>Lista os funcionarios do departamento informado (da instituicao logada).</summary>
         public async Task<List<Employee>> GetByDepartmentId(long departmentId)
         {
             return await _context.Employees.Where(e => e.DepartmentId == departmentId).ToListAsync();
         }
-        /// <summary>
-        /// Lista paginada de funcionarios. Junta Employees com Departments (inner join, entao so aparecem
-        /// funcionarios com departamento valido) para trazer o nome do departamento. Filtros opcionais:
-        /// trecho de nome, CPF, cargo, telefone e e-mail (sem diferenciar maiusculas), departamento exato e
-        /// dia de admissao. Ordena do maior id para o menor, 15 por pagina, ja restrito a instituicao logada.
-        /// </summary>
         public async Task<PagedEmployeeDTO> GetEmployeeByFilter(EmployeeFilterDTO filter)
         {
             var page = filter.Page <= 0 ? 1 : filter.Page;
@@ -54,6 +45,7 @@ namespace SistemaDeCadastro.Infra.Repository
                             Phone = e.Phone,
                             Position = e.Position,
                             AdmissionDate = e.AdmissionDate,
+                            Active = e.Active,
                         };
             if(!string.IsNullOrEmpty(filter.Name))
             {
@@ -78,6 +70,10 @@ namespace SistemaDeCadastro.Infra.Repository
             if (filter.DepartmentId.HasValue)
             {
                 query = query.Where(e => e.DepartmentId == filter.DepartmentId.Value);
+            }
+            if (filter.Active.HasValue)
+            {
+                query = query.Where(e => e.Active == filter.Active.Value);
             }
             if (filter.AdmissionDate.HasValue)
             {
@@ -105,10 +101,6 @@ namespace SistemaDeCadastro.Infra.Repository
             return ret;
         }
 
-        /// <summary>
-        /// Diz se o funcionario ainda e usado por vinculos com acolhidos, medicamentos programados (como responsavel)
-        /// ou administracoes de medicamento. Essas chaves estrangeiras sao Restrict: com uso, o MySQL bloqueia a exclusao.
-        /// </summary>
         public async Task<bool> HasDependencies(long employeeId) =>
             await _context.PatientEmployees.AnyAsync(pe => pe.EmployeeId == employeeId)
             || await _context.MedicinePatientClinicalConditions.AnyAsync(m => m.ResponsibleEmployeeId == employeeId)

@@ -2,9 +2,6 @@ using System;
 
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    // Projeção segura de LoginAccount para respostas de API.
-    // Nunca inclui PasswordHash — só a entidade completa (Models.Stage.LoginAccount)
-    // deve carregar o hash, e só para uso interno (autenticação).
     public class LoginAccountDTO
     {
         public long Id { get; set; }

@@ -43,7 +43,6 @@ namespace SistemadeCadastro.Test
             await context.SaveChangesAsync();
 
             var ma = new MedicationAdministration { PatientId = patient.Id, EmployeeId = employee.Id, MedicinePatientClinicalConditionId = 0, ScheduledDateTime = System.DateTime.Now, Status = "Done", Observations = "obs", CreatedAt = System.DateTime.Now };
-            // create a MedicinePatientClinicalCondition to satisfy FK
             var pcc = new PatientClinicalCondition { PatientId = patient.Id, ClinicalConditionId = 0, DiagnosisDate = System.DateTime.Today, Observations = "obs" };
             context.PatientClinicalConditions.Add(pcc);
             await context.SaveChangesAsync();

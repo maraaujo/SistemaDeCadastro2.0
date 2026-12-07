@@ -7,11 +7,6 @@ using SistemaDeCadastro.Infra.Interface;
 
 namespace SistemaDeCadastro.Infra.Services
 {
-    /// <summary>
-    /// Envio de e-mail por SMTP usando <see cref="SmtpClient"/> (System.Net.Mail).
-    /// Em servidores como Gmail use a porta 587 com SSL (STARTTLS) e uma "senha de app".
-    /// As configuracoes vem de <see cref="EmailSettings"/> (secao "Email" + SMTP_PASSWORD).
-    /// </summary>
     public class SmtpEmailSender : IEmailSender
     {
         private readonly EmailSettings _settings;
@@ -25,7 +20,6 @@ namespace SistemaDeCadastro.Infra.Services
         {
             if (!_settings.IsConfigured)
             {
-                // Sem SMTP configurado nao ha como enviar; o chamador decide o que fazer.
                 Console.Error.WriteLine("[EMAIL] SMTP nao configurado (secao 'Email'); e-mail nao enviado.");
                 return false;
             }
@@ -57,7 +51,6 @@ namespace SistemaDeCadastro.Infra.Services
             }
             catch (Exception ex)
             {
-                // Falha de envio nao pode travar o fluxo nem vazar detalhes ao cliente.
                 Console.Error.WriteLine($"[EMAIL] Falha ao enviar e-mail: {ex}");
                 return false;
             }

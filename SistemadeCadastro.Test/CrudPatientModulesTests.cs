@@ -12,17 +12,11 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Testes de CRUD ponta a ponta (App real + repositorio real + contexto em memoria) para
-    // os modulos ligados ao acolhido: Patient, Responsible, BloodType, ClinicalCondition,
-    // PatientClinicalCondition e Department. Cada teste responde "o CRUD funciona?":
-    // grava pela App e confere o banco com um contexto novo (sem cache do ChangeTracker).
-    // Quando um teste falha por bug real de producao, ele fica falhando de proposito.
     public class CrudPatientModulesTests
     {
         private const long Inst1 = 1;
         private const long Inst2 = 2;
 
-        // Mensagem de nao encontrado: todas as Apps usam "nao encontrado(a)".
         private const string NotFoundFragment = "encontrad";
 
         private class FakeUser : SistemaDeCadastro.APP.Interface.ICurrentUserServiceContext
@@ -38,14 +32,11 @@ namespace SistemadeCadastro.Test
             public string? Role { get; }
         }
 
-        // Usuario de instituicao (como o token da API para quem trabalha na instituicao).
         private static readonly FakeUser UserInst1 = new(Inst1, 10, "Colaborador");
         private static readonly FakeUser UserInst2 = new(Inst2, 20, "Colaborador");
 
-        // Admin do SaaS (policy "SaasAdmin": Administrador sem instituicao).
         private static readonly FakeUser SaasAdmin = new(null, 1, "Administrador");
 
-        // Usado so para semear e conferir: ve todas as instituicoes e nao gera auditoria.
         private static readonly FakeUser Root = new(null, null, "Administrador");
 
         private const string ValidCpf = "52998224725";
@@ -63,8 +54,6 @@ namespace SistemadeCadastro.Test
         }
 
         private static string NewDb() => "crud_patient_" + Guid.NewGuid();
-
-        // ===================== Fabricas das Apps (mesma montagem da injecao de dependencia) =====================
 
         private static PatientApp NewPatientApp(SistemaDeCadastroContext ctx, FakeUser user) => new(
             new PatientRepository(ctx),
@@ -96,8 +85,6 @@ namespace SistemadeCadastro.Test
         private static DepartmentApp NewDepartmentApp(SistemaDeCadastroContext ctx, FakeUser user) =>
             new(new DepartmentRepository(ctx), user);
 
-        // ===================== Sementes (gravadas direto no contexto, sem auditoria) =====================
-
         private sealed class Catalog
         {
             public long BloodTypeA { get; set; }
@@ -109,8 +96,6 @@ namespace SistemadeCadastro.Test
             public long Employee { get; set; }
         }
 
-        // Catalogos globais (tipo sanguineo, condicao clinica) e itens da instituicao
-        // (medicamentos e funcionario) usados pelo cadastro do acolhido.
         private static async Task<Catalog> SeedCatalog(string db, long institutionId = Inst1)
         {
             using var ctx = CreateContext(db, Root);
@@ -186,8 +171,6 @@ namespace SistemadeCadastro.Test
             return department.Id;
         }
 
-        // Payload de cadastro como o front (Patients/Create.vue) envia: CPF e telefone com
-        // mascara, um responsavel, uma condicao e um medicamento programado.
         private static CreatePatientDTO NewPatientPayload(Catalog c, long? responsibleEmployeeId) => new()
         {
             Id = 0,
@@ -229,10 +212,6 @@ namespace SistemadeCadastro.Test
             return (await check.Patients.SingleAsync(p => p.Name == "Maria da Silva")).Id;
         }
 
-        // ============================================================================================
-        // PATIENT
-        // ============================================================================================
-
         [Fact]
         public async Task Patient_Create_PersistsPatientAndRelatedLists()
         {
@@ -249,7 +228,7 @@ namespace SistemadeCadastro.Test
             var patient = await check.Patients.SingleAsync();
             Assert.Equal("Maria da Silva", patient.Name);
             Assert.Equal(Inst1, patient.InstitutionId);
-            Assert.Equal(ValidCpf, patient.Cpf); // grava so os digitos
+            Assert.Equal(ValidCpf, patient.Cpf);
             Assert.Equal(c.BloodTypeA, patient.BloodTypeId);
 
             var responsible = await check.Responsibles.SingleAsync();
@@ -267,9 +246,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal(new TimeSpan(8, 0, 0), medicine.AdministrationTime);
         }
 
-        // O front (Create.vue e update.vue) envia "responsibleEmployeeId: Number(x) || 0" quando
-        // nenhum funcionario foi escolhido. O vinculo e opcional (long?) e tem FK para funcionarios:
-        // 0 precisa virar null, senao o MySQL recusa a gravacao (FK para id 0 inexistente).
         [Fact]
         public async Task Patient_Create_MedicineWithoutEmployee_AsFrontSends_StoresNullEmployee()
         {
@@ -314,13 +290,10 @@ namespace SistemadeCadastro.Test
             var filtered = await app.FilterPatient(new PatientFilterDTO { Page = 1 });
             Assert.Contains(filtered.Patients, p => p.Id == id);
 
-            // Id inexistente: lista vazia / null, sem excecao.
             Assert.Empty(await app.GetPatientById(999_999));
             Assert.Null(await app.DetailsPatient(999_999));
         }
 
-        // Fluxo da tela de edicao (Patients/update.vue): carrega a ficha, altera campos, edita
-        // os itens existentes (com id) e acrescenta itens novos (id 0) em cada lista.
         [Fact]
         public async Task Patient_Update_ChangesFieldsAndRelatedLists_AsFrontSends()
         {
@@ -409,12 +382,9 @@ namespace SistemadeCadastro.Test
             Assert.Equal("3x ao dia", medicines[0].Frequency);
             Assert.Equal("850mg", medicines[0].PrescribedDosage);
             Assert.Equal(c.MedicineLosartan, medicines[1].MedicineId);
-            // O medicamento novo vai para a condicao informada (hipertensao, criada nesta edicao).
             Assert.Equal(conditions[1].Id, medicines[1].PatientClinicalConditionId);
         }
 
-        // Na tela de edicao o usuario remove um responsavel da lista (splice no front) e salva:
-        // o payload chega sem esse responsavel e o esperado e que ele deixe de existir.
         [Fact]
         public async Task Patient_Update_ResponsibleRemovedInFront_IsRemoved()
         {
@@ -467,7 +437,6 @@ namespace SistemadeCadastro.Test
             var c = await SeedCatalog(db);
             var id = await CreatePatientThroughApp(db, c);
 
-            // Dependentes extras: segundo responsavel e uma administracao do medicamento programado.
             await SeedResponsible(db, id, "Outro");
             using (var seed = CreateContext(db, Root))
             {
@@ -533,10 +502,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("Da Instituicao 1", patient.Name);
             Assert.True(await check.Responsibles.AnyAsync(r => r.PatientId == id));
         }
-
-        // ============================================================================================
-        // RESPONSIBLE
-        // ============================================================================================
 
         [Fact]
         public async Task Responsible_Create_PersistsRow()
@@ -662,7 +627,6 @@ namespace SistemadeCadastro.Test
 
                 await app.Delete(id);
 
-                // Tambem nao pode criar responsavel para acolhido de outra instituicao.
                 var create = await app.Create(new CreateResponsibleDTO
                 {
                     PatientId = patientId, Name = "Intruso", Phone = "", Relationship = "X", Address = "X"
@@ -675,10 +639,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal(id, row.Id);
             Assert.Equal("Original", row.Name);
         }
-
-        // ============================================================================================
-        // BLOOD TYPE (catalogo global; controller expoe so GetAll/GetById, a App tem Create/Delete)
-        // ============================================================================================
 
         [Fact]
         public async Task BloodType_Create_ReturnsSuccessAndPersists()
@@ -743,10 +703,6 @@ namespace SistemadeCadastro.Test
             Assert.Contains(NotFoundFragment, ret.ErrorMessage ?? "");
         }
 
-        // ============================================================================================
-        // CLINICAL CONDITION (catalogo global; Create/Update/Delete so para SaasAdmin)
-        // ============================================================================================
-
         [Fact]
         public async Task ClinicalCondition_Create_PersistsRow()
         {
@@ -774,7 +730,6 @@ namespace SistemadeCadastro.Test
             var db = NewDb();
             var c = await SeedCatalog(db);
 
-            // Catalogo global: o usuario da instituicao tambem le (combos da tela do acolhido).
             using var ctx = CreateContext(db, UserInst1);
             var app = NewClinicalConditionApp(ctx);
 
@@ -842,10 +797,6 @@ namespace SistemadeCadastro.Test
             Assert.Contains(NotFoundFragment, ret.ErrorMessage ?? "");
         }
 
-        // ============================================================================================
-        // PATIENT CLINICAL CONDITION
-        // ============================================================================================
-
         [Fact]
         public async Task PatientClinicalCondition_Create_PersistsRow()
         {
@@ -902,8 +853,6 @@ namespace SistemadeCadastro.Test
             Assert.Null(await app.GetById(999_999));
         }
 
-        // A tela de edicao do acolhido chama GetPatientClinicalConditionByPatientId ao abrir;
-        // acolhido sem nenhuma condicao (ou id inexistente) deve dar vazio/null, nao excecao (HTTP 500).
         [Fact]
         public async Task PatientClinicalCondition_GetByPatientId_PatientWithoutConditions_DoesNotThrow()
         {
@@ -1037,10 +986,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal(c.ConditionDiabetes, row.ClinicalConditionId);
             Assert.Equal("seed", row.Observations);
         }
-
-        // ============================================================================================
-        // DEPARTMENT
-        // ============================================================================================
 
         [Fact]
         public async Task Department_Create_PersistsRowInUserInstitution()

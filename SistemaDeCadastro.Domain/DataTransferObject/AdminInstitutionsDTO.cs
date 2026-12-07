@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace SistemaDeCadastro.Domain.DataTransferObject
 {
-    /// <summary>Opção de plano (usada nos filtros do dashboard).</summary>
     public class AdminPlanOptionDTO
     {
         [JsonPropertyName("id")]
@@ -16,7 +15,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         public decimal MonthlyPrice { get; set; }
     }
 
-    /// <summary>Linha da tabela de instituições do back-office.</summary>
     public class AdminInstitutionRowDTO
     {
         [JsonPropertyName("id")]
@@ -31,7 +29,6 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         [JsonPropertyName("plan")]
         public AdminPlanOptionDTO? Plan { get; set; }
 
-        // Código de situação já normalizado (active | trial | past_due | canceling | ...).
         [JsonPropertyName("status")]
         public string Status { get; set; } = string.Empty;
 
@@ -44,12 +41,10 @@ namespace SistemaDeCadastro.Domain.DataTransferObject
         [JsonPropertyName("adherencePct")]
         public double AdherencePct { get; set; }
 
-        // Data da próxima renovação / fim de vigência (ISO) ou nulo quando não houver.
         [JsonPropertyName("renewsAt")]
         public string? RenewsAt { get; set; }
     }
 
-    /// <summary>Página de instituições (paginação server-side).</summary>
     public class AdminInstitutionsPageDTO
     {
         [JsonPropertyName("items")]

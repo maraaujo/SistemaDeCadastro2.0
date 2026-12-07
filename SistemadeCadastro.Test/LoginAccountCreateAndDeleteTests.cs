@@ -11,8 +11,6 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // Cadastro de conta (Nome gravado, Id = UserId, sem erro na resposta) e exclusao de
-    // administracao de medicamento (antes entrava em recursao e derrubava a API).
     public class LoginAccountCreateAndDeleteTests
     {
         private const long Inst = 1;
@@ -43,7 +41,6 @@ namespace SistemadeCadastro.Test
 
         private static string NewDb() => "account_" + Guid.NewGuid();
 
-        // Conta do admin que faz os cadastros (id 1), gravada sem auditoria.
         private static async Task SeedPlatformAdmin(string db)
         {
             using var ctx = CreateContext(db, new FakeUser(null, null, "Administrador"));
@@ -58,6 +55,36 @@ namespace SistemadeCadastro.Test
         {
             Nome = nome, Email = email, Password = "Senha1234", UserType = "Colaborador", InstitutionId = Inst
         };
+
+        [Fact]
+        public async Task Delete_AccountWithHistory_IsBlocked_AndUnusedAccountIsDeleted()
+        {
+            var db = NewDb();
+            await SeedPlatformAdmin(db);
+            using (var seed = CreateContext(db, new FakeUser(null, null, "Administrador")))
+            {
+                seed.LoginAccounts.Add(new LoginAccount { Id = 2, UserId = 2, Name = "Usada", Email = "usada@x.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = Inst });
+                seed.LoginAccounts.Add(new LoginAccount { Id = 3, UserId = 3, Name = "Nova", Email = "nova@x.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = Inst });
+                seed.AccessLogs.Add(new AccessLog { UserId = 2, Action = "Criou Acolhido #1", DateTime = DateTime.Now, IpAddress = "", Observation = "" });
+                await seed.SaveChangesAsync();
+            }
+
+            using (var ctx = CreateContext(db, PlatformAdmin))
+            {
+                var app = new LoginAccountApp(new LoginAccountRepository(ctx), PlatformAdmin);
+
+                var used = await app.Delete(2);
+                Assert.False(used.Success);
+                Assert.Contains("Inative-a", used.ErrorMessage);
+
+                var unused = await app.Delete(3);
+                Assert.True(unused.Success, unused.ErrorMessage);
+            }
+
+            using var check = CreateContext(db, new FakeUser(null, null, "Administrador"));
+            Assert.True(await check.LoginAccounts.AnyAsync(l => l.Id == 2));
+            Assert.False(await check.LoginAccounts.AnyAsync(l => l.Id == 3));
+        }
 
         [Fact]
         public async Task Create_SavesName_AndUserIdEqualsId()

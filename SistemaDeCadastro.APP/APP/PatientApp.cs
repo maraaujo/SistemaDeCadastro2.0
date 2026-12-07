@@ -5,7 +5,6 @@ using SistemaDeCadastro.Domain.Pageds;
 using SistemaDeCadastro.Domain.Validators;
 using SistemaDeCadastro.Infra.Interface;
 
-
 namespace SistemaDeCadastro.APP.APP
 {
     public class PatientApp : IPatientApp
@@ -20,7 +19,6 @@ namespace SistemaDeCadastro.APP.APP
         private readonly IMedicineRepository _medicineRepository;
         private readonly IMedicinePatientClinicalConditionRepository _medicinePatientClinicalConditionRepository;
         private readonly IEmployeeRepository _employeeRepository;
-    
         public PatientApp(
             IPatientRepository patientRepository,
             IResponsibleRepository responsibleRepository,
@@ -46,8 +44,6 @@ namespace SistemaDeCadastro.APP.APP
            this._currentUserService = currentUserService;
         }
 
-
-        //valida se os medicamentos e funcionarios informados existem na instituicao do usuario logado
         private async Task<string?> ValidateMedicineReferences(IEnumerable<(long MedicineId, long? ResponsibleEmployeeId)>? items)
         {
             if (items == null)
@@ -65,32 +61,17 @@ namespace SistemaDeCadastro.APP.APP
             return null;
         }
 
-     
-        /// Devolve todos os acolhidos visiveis para a instituicao do usuario.
-    
         public async Task<List<Patient>> GetAllPatients()
             => await _patientRepository.GetAllReadOnly();
-       
+
         public async Task<List<Patient>> GetPatientById(long id)
             => await _patientRepository.GetPatientById(id);
-        /// <summary>
-        /// Repassa o filtro ao repositorio e devolve a lista paginada de acolhidos.
-        /// </summary>
         public async Task<PagedPatientDTO> FilterPatient(PatientFilterDTO filter)
             => await _patientRepository.FilterPatient(filter);
 
-        /// <summary>
-        /// Devolve a ficha completa do acolhido (dados, responsaveis, condicoes, medicamentos etc.) ou null se nao existir.
-        /// </summary>
         public async Task<DetailsPatientDTO?> DetailsPatient(long id) =>
             await _patientRepository.DetailsPatient(id);
 
-        /// <summary>
-        /// Cadastra um acolhido novo (Id deve ser 0) na instituicao do usuario, junto com responsaveis, condicoes clinicas
-        /// e medicamentos programados. Valida CPF (e recusa CPF ja usado na instituicao), telefones dos responsaveis e se
-        /// medicamentos/funcionarios sao da instituicao. Medicamento sem condicao correspondente vai para a primeira condicao
-        /// criada; sem nenhuma condicao, retorna erro (o acolhido ja gravado nao e desfeito, pois nao ha transacao).
-        /// </summary>
         public async Task<ApiResponse> CreatePatient(CreatePatientDTO patient)
         {
             ApiResponse ret = new();
@@ -113,7 +94,6 @@ namespace SistemaDeCadastro.APP.APP
                         return ret;
                     }
 
-                    // Armazena apenas os números; a máscara fica para o frontend.
                     patient.Cpf = CpfValidator.Normalize(patient.Cpf);
 
                     var existingPatient = await _patientRepository.FindPatientByCPF(patient.Cpf, institutionId.Value);
@@ -125,7 +105,6 @@ namespace SistemaDeCadastro.APP.APP
                     }
                 }
 
-                // Valida os telefones dos responsáveis antes de criar qualquer registro.
                 if (patient.Responsibles != null)
                 {
                     foreach (var responsibleDto in patient.Responsibles)
@@ -165,15 +144,10 @@ namespace SistemaDeCadastro.APP.APP
 
                     await _patientRepository.CreatePatient(newPatient);
 
-                    //se for diferente de nulo e tiver algum responsável, cria os responsáveis
                     if (patient.Responsibles != null && patient.Responsibles.Any())
                     {
-                        //percorre a lista de responsáveis
-                        //e cria cada um deles, associando ao paciente recém-criado
                         foreach (var resposibleDto in patient.Responsibles)
                         {
-                            //cria um novo responsável com os dados do DTO
-                            //e o ID do paciente recém-criado
                             var responsible = new Responsible
                             {
                                 PatientId = newPatient.Id,
@@ -190,8 +164,6 @@ namespace SistemaDeCadastro.APP.APP
                     }
                     if (patient.ClinicalConditions != null && patient.ClinicalConditions.Any())
                     {
-                        //percorre a lista de condições clinicas
-                        //e cria cada um deles, associando ao paciente recém-criado
                         foreach (var clinicalCoDto in patient.ClinicalConditions)
                         {
                             var newClinical = new PatientClinicalCondition
@@ -210,10 +182,6 @@ namespace SistemaDeCadastro.APP.APP
                     {
                         foreach (var medicineDto in patient.ScheduledMedicines)
                         {
-                            // resolve a condição clínica do medicamento; se não vier
-                            // corretamente (chave ausente/0), usa a primeira condição criada
-                            // — mesmo comportamento do UpdatePatient. Sem nenhuma condição,
-                            // não há como associar o medicamento.
                             if (!clinicalConditionMap.TryGetValue(medicineDto.ClinicalConditionId, out var patientClinicalConditionId))
                             {
                                 if (clinicalConditionMap.Count == 0)
@@ -246,7 +214,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // patient.Id != 0 não é um cadastro novo
                 ret.Success = false;
                 ret.ErrorMessage = "Id inválido para criação de paciente.";
             }
@@ -260,16 +227,6 @@ namespace SistemaDeCadastro.APP.APP
             return ret;
         }
 
-
-        /// <summary>
-        /// Atualiza o acolhido e seus dependentes ("Paciente nao encontrado." se nao existir). So altera os campos
-        /// preenchidos no DTO; valida telefones, CPF e se medicamentos/funcionarios sao da instituicao. Responsaveis,
-        /// condicoes e medicamentos com Id existente sao atualizados, os demais sao criados (medicamento sem Id igual a
-        /// um ja existente, mesmo medicamento e horario, e atualizado em vez de duplicado; o novo vai para a condicao
-        /// informada). Responsaveis, condicoes e medicamentos que o acolhido tem e nao vieram na lista (removidos na tela) sao
-        /// excluidos, com as administracoes dos medicamentos excluidos. Tudo e gravado em uma unica transacao.
-        /// Nao checa CPF duplicado na edicao.
-        /// </summary>
         public async Task<ApiResponse> UpdatePatient(PatientDTO patient)
         {
             ApiResponse ret = new();
@@ -286,7 +243,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Valida os telefones dos responsáveis antes de aplicar qualquer alteração.
                 if (patient.Responsibles != null)
                 {
                     foreach (var responsibleDto in patient.Responsibles)
@@ -310,14 +266,8 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // ============================
-                // DADOS DO PACIENTE
-                // ============================
-
                 if (!string.IsNullOrWhiteSpace(patient.Name))
                     updatePatient.Name = patient.Name;
-
-        
 
                 if (patient.BloodTypeId.HasValue && patient.BloodTypeId.Value != 0)
                     updatePatient.BloodTypeId = patient.BloodTypeId.Value;
@@ -337,22 +287,17 @@ namespace SistemaDeCadastro.APP.APP
                         return ret;
                     }
 
-                    // Armazena apenas os números; a máscara fica para o frontend.
                     updatePatient.Cpf = CpfValidator.Normalize(patient.Cpf);
                 }
 
                 if (!string.IsNullOrWhiteSpace(patient.Observations))
                     updatePatient.Observations = patient.Observations;
 
-                // Condicoes e medicamentos que o acolhido ja tem (os criados nesta
-                // requisicao sao acrescentados a estas listas conforme sao gravados).
                 var patientConditions = updatePatient.PatientClinicalConditions.ToList();
                 var patientMedicines = patientConditions
                     .SelectMany(x => x.Medicines ?? Enumerable.Empty<MedicinePatientClinicalCondition>())
                     .ToList();
 
-                // O front sempre envia as listas completas: o que o acolhido tem no banco e
-                // nao veio na requisicao foi removido na tela. Lista null = nao mexe no grupo.
                 var responsiblesToRemove = patient.Responsibles == null
                     ? new List<Responsible>()
                     : updatePatient.Responsibles
@@ -365,8 +310,6 @@ namespace SistemaDeCadastro.APP.APP
                         .Where(c => patient.ClinicalConditions.All(d => d.Id != c.Id))
                         .ToList();
 
-                // Medicamento sem id que bate com um existente (mesmo medicamento e horario)
-                // e tratado como esse existente no laco abaixo, entao nao e removido.
                 var medicinesToRemove = patient.ScheduledMedicines == null
                     ? new List<MedicinePatientClinicalCondition>()
                     : patientMedicines
@@ -387,14 +330,11 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Sem lista de medicamentos na requisicao, os da condicao removida saem junto com ela.
                 medicinesToRemove.AddRange(keptMedicinesOfRemovedConditions);
 
-                // Daqui em diante so contam as condicoes e medicamentos que continuam.
                 patientConditions.RemoveAll(c => removedConditionIds.Contains(c.Id));
                 patientMedicines.RemoveAll(m => medicinesToRemove.Contains(m));
 
-                // Valida os medicamentos ANTES de gravar qualquer coisa.
                 if (patient.ScheduledMedicines != null && patient.ScheduledMedicines.Any())
                 {
                     if (patient.ScheduledMedicines.Any(m =>
@@ -415,16 +355,9 @@ namespace SistemaDeCadastro.APP.APP
                     }
                 }
 
-                // Dados do acolhido, responsaveis, condicoes e medicamentos sao gravados
-                // numa unica transacao: se uma etapa falhar, nenhuma alteracao permanece.
                 await _patientRepository.ExecuteInTransaction(async () =>
                 {
                     await _patientRepository.Update(updatePatient);
-
-
-                    // ============================
-                    // RESPONSÁVEIS
-                    // ============================
 
                     if (patient.Responsibles != null)
                     {
@@ -467,11 +400,6 @@ namespace SistemaDeCadastro.APP.APP
                             }
                         }
                     }
-
-
-                    // ============================
-                    // CONDIÇÕES CLÍNICAS
-                    // ============================
 
                     if (patient.ClinicalConditions != null)
                     {
@@ -520,18 +448,10 @@ namespace SistemaDeCadastro.APP.APP
                         }
                     }
 
-
-                    // ============================
-                    // MEDICAMENTOS
-                    // ============================
-
                     if (patient.ScheduledMedicines != null)
                     {
                         foreach (var medicineDto in patient.ScheduledMedicines)
                         {
-                            // Com id: e a prescricao que ja existe (validada acima). Sem id:
-                            // se o acolhido ja tem o mesmo medicamento no mesmo horario,
-                            // atualiza esse registro em vez de criar uma prescricao duplicada.
                             var existingMedicine = medicineDto.Id != 0
                                 ? patientMedicines.FirstOrDefault(x => x.Id == medicineDto.Id)
                                 : patientMedicines.FirstOrDefault(x =>
@@ -544,7 +464,6 @@ namespace SistemaDeCadastro.APP.APP
                                     existingMedicine.MedicineId =
                                         medicineDto.MedicineId;
 
-                                // O front sempre manda o estado completo: 0 ou vazio = sem funcionario responsavel.
                                     existingMedicine.ResponsibleEmployeeId =
                                         medicineDto.ResponsibleEmployeeId is > 0 ? medicineDto.ResponsibleEmployeeId : null;
 
@@ -577,10 +496,6 @@ namespace SistemaDeCadastro.APP.APP
                             }
                             else
                             {
-                                // Condicao clinica da nova prescricao: a informada pelo
-                                // cliente (id do vinculo ou da condicao); se nao bater com
-                                // nenhuma do acolhido, usa a primeira (ha ao menos uma,
-                                // garantido pela validacao no inicio do metodo).
                                 var targetCondition =
                                     patientConditions.FirstOrDefault(c =>
                                         medicineDto.PatientClinicalConditionId != 0 &&
@@ -625,7 +540,6 @@ namespace SistemaDeCadastro.APP.APP
                             }
                         }
                     }
-                    // Por ultimo, exclui o que foi removido na tela (e as administracoes dos medicamentos).
                     await _patientRepository.RemovePatientItems(responsiblesToRemove, conditionsToRemove, medicinesToRemove);
                 });
 
@@ -639,19 +553,12 @@ namespace SistemaDeCadastro.APP.APP
 
             return ret;
         }
-        /// <summary>
-        /// Exclui o acolhido e seus dependentes em uma unica transacao: administracoes, medicamentos programados,
-        /// condicoes clinicas, agendamentos (e pagamentos ligados a eles), vinculos com funcionarios e
-        /// responsaveis, e por fim o proprio acolhido. Retorna "Acolhido nao encontrado." se ele nao for da instituicao.
-        /// </summary>
         public async Task<ApiResponse> DeletePatient(long id)
         {
             ApiResponse ret = new();
 
             try
             {
-                // Busca o acolhido pelo filtro de instituicao ANTES de apagar qualquer
-                // dependente: se ele for de outra instituicao (ou nao existir), nada e apagado.
                 var deletePatient = (await _patientRepository.FindBy(p => p.Id == id)).FirstOrDefault();
                 if (deletePatient == null)
                 {
@@ -660,9 +567,6 @@ namespace SistemaDeCadastro.APP.APP
                     return ret;
                 }
 
-                // Apaga o acolhido e tudo o que depende dele (administracoes, medicamentos
-                // programados, condicoes clinicas, pagamentos, agendamentos, vinculos e
-                // responsaveis) numa unica transacao: se algo falhar, nada e apagado.
                 await _patientRepository.DeletePatientWithDependencies(deletePatient);
                 ret.Success = true;
 
@@ -675,13 +579,9 @@ namespace SistemaDeCadastro.APP.APP
 
             return ret;
         }
-        /// <summary>
-        /// Chama a busca de acolhidos por texto no repositorio, mas descarta o resultado (o metodo nao devolve nada).
-        /// </summary>
         public async Task GetPatientByAny(string patient) =>
             await this._patientRepository.GetPatientByAny(patient);
 
     }
 }
-
 

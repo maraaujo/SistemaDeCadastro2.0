@@ -12,18 +12,11 @@ using SistemaDeCadastro.Infra.Repository;
 
 namespace SistemadeCadastro.Test
 {
-    // CRUD dos modulos de acesso: AccessLog, AvailablePermission, UserPermission e
-    // MedicinePatientIllnessHistoric (codigo morto: App/Repositorio existem, mas nao ha
-    // controller, nao ha registro no Program.cs e a entidade nao esta no DbContext).
-    // CareService e MedicinePatientIllness so tem interface (sem implementacao), entao nao ha o que testar.
-    // Sempre: App real + repositorio real sobre o contexto InMemory, com contextos separados
-    // para executar (act) e para conferir (assert).
     public class CrudAccessModulesTests
     {
         private const long Inst1 = 1;
         private const long Inst2 = 2;
 
-        // UserId (LoginAccount.UserId) das contas semeadas.
         private const long AdminUserId = 1;
         private const long Inst1UserId = 10;
         private const long Inst2UserId = 20;
@@ -41,12 +34,9 @@ namespace SistemadeCadastro.Test
             public string? Role { get; }
         }
 
-        // Policy "SaasAdmin": papel administrativo e sem instituicao no token.
         private static readonly FakeUser SaasAdmin = new(null, AdminUserId, "Administrador");
-        // Usuarios de instituicao (rotas com [Authorize] simples, ex.: leitura de logs).
         private static readonly FakeUser Inst1User = new(Inst1, Inst1UserId, "Colaborador");
         private static readonly FakeUser Inst2User = new(Inst2, Inst2UserId, "Colaborador");
-        // Usado apenas para semear dados, sem gerar auditoria.
         private static readonly FakeUser Seeder = new(null, null, "Administrador");
 
         private static SistemaDeCadastroContext CreateContext(string dbName, FakeUser user)
@@ -60,7 +50,6 @@ namespace SistemadeCadastro.Test
 
         private static string NewDb() => "crud_access_" + Guid.NewGuid();
 
-        // Contas de acesso: admin da plataforma e um usuario em cada instituicao.
         private static async Task SeedAccounts(string db)
         {
             using var ctx = CreateContext(db, Seeder);
@@ -70,10 +59,6 @@ namespace SistemadeCadastro.Test
                 new LoginAccount { Id = 20, UserId = Inst2UserId, Name = "Bruno", Email = "bruno@inst2.com", PasswordHash = "x", UserType = "Colaborador", InstitutionId = Inst2 });
             await ctx.SaveChangesAsync();
         }
-
-        // ======================================================================
-        // AccessLog (controller: leitura para qualquer autenticado; escrita so SaasAdmin)
-        // ======================================================================
 
         private static AccessLogApp NewAccessLogApp(SistemaDeCadastroContext ctx) => new(new AccessLogRepository(ctx));
 
@@ -86,7 +71,6 @@ namespace SistemadeCadastro.Test
             Observation = "obs inicial"
         };
 
-        // Cria um log via App (como o SaasAdmin faria) e devolve o Id gravado.
         private static async Task<long> CreateLogViaApp(string db, long userId, string action)
         {
             using var ctx = CreateContext(db, SaasAdmin);
@@ -183,7 +167,6 @@ namespace SistemadeCadastro.Test
             });
 
             Assert.False(ret.Success);
-            // Nao encontrado precisa vir com mensagem (como nos outros modulos), nao vazio.
             Assert.False(string.IsNullOrWhiteSpace(ret.ErrorMessage));
         }
 
@@ -224,7 +207,6 @@ namespace SistemadeCadastro.Test
             await SeedAccounts(db);
             var id = await CreateLogViaApp(db, Inst1UserId, "Acao da inst1");
 
-            // Controle positivo: o usuario da propria instituicao enxerga o log.
             using (var ctx1 = CreateContext(db, Inst1User))
             {
                 var app1 = NewAccessLogApp(ctx1);
@@ -240,7 +222,6 @@ namespace SistemadeCadastro.Test
                 var paged = await app2.GetAccessLogsByFilter(new AccessLogFilterDTO());
                 Assert.DoesNotContain(paged.AccessLogs, a => a.Id == id);
 
-                // Mesmo chamando a App diretamente (a rota exige SaasAdmin), nada muda.
                 await app2.Update(new UpdateAccessLogDTO
                 {
                     Id = id, UserId = Inst2UserId, Action = "Hackeado", IpAddress = "x", Observation = "x"
@@ -253,10 +234,6 @@ namespace SistemadeCadastro.Test
             Assert.Equal("Acao da inst1", log.Action);
             Assert.Equal(Inst1UserId, log.UserId);
         }
-
-        // ======================================================================
-        // AvailablePermission (catalogo global; leitura qualquer autenticado, escrita SaasAdmin)
-        // ======================================================================
 
         private static AvailablePermissionApp NewPermissionApp(SistemaDeCadastroContext ctx) => new(new AvailablePermissionRepository(ctx));
 
@@ -302,7 +279,6 @@ namespace SistemadeCadastro.Test
             await SeedAccounts(db);
             var id = await CreatePermissionViaApp(db, "EditarAcolhidos");
 
-            // Leitura e liberada para qualquer autenticado: usa um usuario de instituicao.
             using var ctx = CreateContext(db, Inst1User);
             var app = NewPermissionApp(ctx);
 
@@ -385,13 +361,8 @@ namespace SistemadeCadastro.Test
             Assert.False(string.IsNullOrWhiteSpace(ret.ErrorMessage));
         }
 
-        // ======================================================================
-        // UserPermission (controller inteiro com policy SaasAdmin; tabela sem filtro por instituicao)
-        // ======================================================================
-
         private static UserPermissionApp NewUserPermissionApp(SistemaDeCadastroContext ctx) => new(new UserPermissionRepository(ctx));
 
-        // Semeia duas permissoes do catalogo e devolve os Ids.
         private static async Task<(long p1, long p2)> SeedPermissions(string db)
         {
             using var ctx = CreateContext(db, Seeder);
@@ -423,7 +394,6 @@ namespace SistemadeCadastro.Test
 
             using (var ctx = CreateContext(db, SaasAdmin))
             {
-                // O front envia Id = 0 (gerado pelo banco).
                 var ret = await NewUserPermissionApp(ctx).Create(new CreateUserPermissionDTO
                 {
                     Id = 0, UserId = Inst1UserId, PermissionId = p1, GrantedAt = granted
@@ -532,15 +502,9 @@ namespace SistemadeCadastro.Test
             Assert.False(string.IsNullOrWhiteSpace(ret.ErrorMessage));
         }
 
-        // ======================================================================
-        // MedicinePatientIllnessHistoric: codigo morto (sem controller, sem registro no
-        // Program.cs, entidade fora do DbContext). Nao e testado alem disso: a API nao tem como chegar nele.
-        // ======================================================================
-
         [Fact]
         public void MedicinePatientIllnessHistoric_EntityIsNotMappedInDbContext_DeadCode()
         {
-            // Documenta o motivo de ser codigo morto: o EF nao conhece a entidade.
             using var ctx = CreateContext(NewDb(), SaasAdmin);
             Assert.Null(ctx.Model.FindEntityType(typeof(MedicinePatientIllnessHistoric)));
             Assert.Null(ctx.Model.FindEntityType(typeof(MedicinePatientIllness)));
